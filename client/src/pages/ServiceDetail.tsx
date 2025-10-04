@@ -3,7 +3,7 @@ import { useRoute, Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { ArrowLeft, Calendar, CreditCard, CheckCircle2, Clock, Package } from "lucide-react";
+import { ArrowLeft, Calendar, CreditCard, CheckCircle2, Clock, Package, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PaymentAdjustmentModal } from "@/components/PaymentAdjustmentModal";
 
@@ -14,24 +14,60 @@ const mockServices = {
     code: "SRV001",
     name: "Servicio Premium",
     description: "Acceso completo a todas las funcionalidades premium con soporte prioritario",
+    startDate: "2024-01-15",
+    endDate: "2024-12-31",
+    includes: [
+      "Acceso a todas las funcionalidades premium",
+      "Soporte prioritario 24/7",
+      "Almacenamiento ilimitado",
+      "Reportes avanzados y analytics",
+      "API de integración",
+      "Capacitación personalizada",
+    ],
   },
   "2": {
     id: "2",
     code: "SRV002",
     name: "Servicio Básico",
     description: "Plan básico con funcionalidades esenciales para comenzar",
+    startDate: "2024-02-01",
+    endDate: "2024-11-30",
+    includes: [
+      "Acceso a funcionalidades básicas",
+      "Soporte por email",
+      "5 GB de almacenamiento",
+      "Reportes básicos",
+    ],
   },
   "3": {
     id: "3",
     code: "SRV003",
     name: "Servicio Empresarial",
     description: "Solución completa para empresas con múltiples usuarios y funciones avanzadas",
+    startDate: "2024-01-01",
+    endDate: "2025-01-01",
+    includes: [
+      "Todo lo incluido en Premium",
+      "Usuarios ilimitados",
+      "Gestión de equipos",
+      "SSO y autenticación avanzada",
+      "SLA garantizado 99.9%",
+      "Gestor de cuenta dedicado",
+    ],
   },
   "4": {
     id: "4",
     code: "SRV004",
     name: "Consultoría Especializada",
     description: "Asesoría personalizada con expertos en el área",
+    startDate: "2024-03-01",
+    endDate: "2024-09-01",
+    includes: [
+      "10 horas de consultoría mensual",
+      "Asesoría personalizada",
+      "Documentación especializada",
+      "Seguimiento y reportes",
+    ],
   },
 };
 
@@ -129,26 +165,66 @@ export default function ServiceDetail() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-6xl mx-auto px-4 py-8">
-        <div className="mb-6">
+        <div className="mb-8">
           <Link href="/products">
-            <a>
-              <Button variant="ghost" className="gap-2 mb-4" data-testid="button-back-to-services">
-                <ArrowLeft className="h-4 w-4" />
-                Volver a Servicios
-              </Button>
-            </a>
+            <Button variant="ghost" className="gap-2 mb-4" data-testid="button-back-to-services">
+              <ArrowLeft className="h-4 w-4" />
+              Volver a Servicios
+            </Button>
           </Link>
           
-          <div className="flex items-start justify-between">
-            <div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2">
               <div className="flex items-center gap-3 mb-2">
                 <h1 className="text-3xl font-bold">{service.name}</h1>
                 <Badge variant="outline" className="text-sm">
                   Código: {service.code}
                 </Badge>
               </div>
-              <p className="text-muted-foreground">{service.description}</p>
+              <p className="text-muted-foreground mb-4">{service.description}</p>
+
+              <div className="flex items-center gap-6 text-sm">
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-muted-foreground">Inicio:</span>
+                  <span className="font-medium" data-testid="text-start-date">
+                    {new Date(service.startDate).toLocaleDateString('es-CO', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-muted-foreground">Finalización:</span>
+                  <span className="font-medium" data-testid="text-end-date">
+                    {new Date(service.endDate).toLocaleDateString('es-CO', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </span>
+                </div>
+              </div>
             </div>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Incluye</CardTitle>
+                <CardDescription>Elementos de este servicio</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-2" data-testid="service-includes-list">
+                  {service.includes.map((item, index) => (
+                    <li key={index} className="flex items-start gap-2 text-sm">
+                      <Check className="h-4 w-4 text-chart-2 mt-0.5 flex-shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
           </div>
         </div>
 
@@ -275,9 +351,7 @@ export default function ServiceDetail() {
                 Aún no tienes suscripciones activas para este servicio
               </p>
               <Link href="/products">
-                <a>
-                  <Button>Ver Servicios Disponibles</Button>
-                </a>
+                <Button>Ver Servicios Disponibles</Button>
               </Link>
             </CardContent>
           </Card>

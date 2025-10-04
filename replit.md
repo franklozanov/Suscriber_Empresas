@@ -11,6 +11,10 @@ This is a Colombian subscription billing platform web application that enables c
 
 **Service Management:**
 - Service detail pages show all active subscriptions for a specific service
+- Each service configured by administrator includes:
+  - Start date and end date (service validity period)
+  - List of included features/benefits with checkmarks
+  - Service code and description
 - Multiple subscriptions for the same service are supported and displayed together
 - Each subscription displays:
   - Payment progress (e.g., 130.000/150.000 COP)

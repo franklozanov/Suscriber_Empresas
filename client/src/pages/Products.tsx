@@ -14,6 +14,8 @@ const mockProducts = [
     paymentFrequency: "monthly",
     maxInstallments: 12,
     isSubscribed: true,
+    startDate: "2024-01-15",
+    endDate: "2024-12-31",
   },
   {
     id: "2",
@@ -24,6 +26,8 @@ const mockProducts = [
     paymentFrequency: "monthly",
     maxInstallments: 6,
     isSubscribed: false,
+    startDate: "2024-02-01",
+    endDate: "2024-11-30",
   },
   {
     id: "3",
@@ -34,6 +38,8 @@ const mockProducts = [
     paymentFrequency: "monthly",
     maxInstallments: 12,
     isSubscribed: false,
+    startDate: "2024-01-01",
+    endDate: "2025-01-01",
   },
   {
     id: "4",
@@ -44,6 +50,8 @@ const mockProducts = [
     paymentFrequency: "weekly",
     maxInstallments: 8,
     isSubscribed: false,
+    startDate: "2024-03-01",
+    endDate: "2024-09-01",
   },
 ];
 
