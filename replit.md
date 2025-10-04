@@ -18,6 +18,18 @@ This is a Colombian subscription billing platform web application that enables c
   - Next payment date and frequency
   - Service identification by code (e.g., SRV001)
 
+**Subscription & Payment Flow:**
+- Number of installments is pre-configured by administrator (not user-selectable)
+- User only selects initial payment amount (optional)
+- Remaining installments are calculated automatically based on: (total - initial payment) / configured installments
+- Users can adjust payment amount when paying an installment
+- Option to pay full remaining balance at any time
+- Payment adjustment modal shows:
+  - Suggested payment per installment
+  - Warnings for overpayment
+  - Alerts for underpayment with automatic recalculation
+  - Success message when paying full balance
+
 **Profile & Security:**
 - Profile page reorganized with tabs: "Información Personal" and "Seguridad"
 - Security tab includes:

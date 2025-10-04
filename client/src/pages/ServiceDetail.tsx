@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { useRoute, Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { ArrowLeft, Calendar, CreditCard, CheckCircle2, Clock, Package } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { PaymentAdjustmentModal } from "@/components/PaymentAdjustmentModal";
 
 // Mock data - replace with actual data from API
 const mockServices = {
@@ -80,9 +82,26 @@ const mockSubscriptions = {
 export default function ServiceDetail() {
   const [, params] = useRoute("/service/:id");
   const serviceId = params?.id || "1";
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [selectedSubscription, setSelectedSubscription] = useState<typeof mockSubscriptions["1"][0] | null>(null);
   
   const service = mockServices[serviceId as keyof typeof mockServices];
   const subscriptions = mockSubscriptions[serviceId as keyof typeof mockSubscriptions] || [];
+
+  const handlePayInstallment = (subscription: typeof mockSubscriptions["1"][0]) => {
+    setSelectedSubscription(subscription);
+    setPaymentModalOpen(true);
+  };
+
+  const handlePayFull = (subscription: typeof mockSubscriptions["1"][0]) => {
+    console.log("Pay full amount for subscription:", subscription.id);
+    // Aquí se procesaría el pago completo
+  };
+
+  const handleConfirmPayment = (data: { subscriptionId: string; paymentAmount: number }) => {
+    console.log("Payment confirmed:", data);
+    // Aquí se procesaría el pago ajustado
+  };
 
   if (!service) {
     return (
@@ -218,12 +237,24 @@ export default function ServiceDetail() {
                     </div>
                   </div>
 
-                  <div className="flex gap-2 pt-4 border-t">
+                  <div className="flex gap-2 pt-4 border-t flex-wrap">
+                    <Button 
+                      size="sm" 
+                      onClick={() => handlePayInstallment(subscription)}
+                      data-testid={`button-pay-installment-${subscription.id}`}
+                    >
+                      Pagar Cuota
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => handlePayFull(subscription)}
+                      data-testid={`button-pay-full-${subscription.id}`}
+                    >
+                      Pagar Total ({formatCurrency(remainingAmount)})
+                    </Button>
                     <Button variant="outline" size="sm" data-testid={`button-view-history-${subscription.id}`}>
                       Ver Historial
-                    </Button>
-                    <Button variant="outline" size="sm" data-testid={`button-payment-methods-${subscription.id}`}>
-                      Método de Pago
                     </Button>
                     <Button variant="outline" size="sm" data-testid={`button-pause-${subscription.id}`}>
                       Pausar
@@ -252,6 +283,13 @@ export default function ServiceDetail() {
           </Card>
         )}
       </div>
+
+      <PaymentAdjustmentModal
+        open={paymentModalOpen}
+        onClose={() => setPaymentModalOpen(false)}
+        subscription={selectedSubscription}
+        onConfirm={handleConfirmPayment}
+      />
     </div>
   );
 }

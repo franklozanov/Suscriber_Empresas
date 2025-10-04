@@ -10,13 +10,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 interface SubscriptionModalProps {
   open: boolean;
@@ -45,19 +38,16 @@ const frequencyLabels: Record<string, string> = {
 
 export function SubscriptionModal({ open, onClose, product, onConfirm }: SubscriptionModalProps) {
   const [initialPayment, setInitialPayment] = useState("");
-  const [installments, setInstallments] = useState(1);
   const [installmentAmount, setInstallmentAmount] = useState(0);
 
   useEffect(() => {
-    if (product && initialPayment) {
+    if (product) {
       const initial = parseFloat(initialPayment) || 0;
       const remaining = product.price - initial;
-      const perInstallment = remaining / installments;
+      const perInstallment = remaining / product.maxInstallments;
       setInstallmentAmount(perInstallment);
-    } else if (product) {
-      setInstallmentAmount(product.price / installments);
     }
-  }, [initialPayment, installments, product]);
+  }, [initialPayment, product]);
 
   const handleConfirm = () => {
     if (!product) return;
@@ -66,7 +56,7 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
     onConfirm?.({
       productId: product.id,
       initialPayment: initial,
-      installments,
+      installments: product.maxInstallments,
     });
     onClose();
   };
@@ -106,25 +96,23 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="installments">Número de Cuotas</Label>
-            <Select
-              value={installments.toString()}
-              onValueChange={(value) => setInstallments(parseInt(value))}
-            >
-              <SelectTrigger id="installments" data-testid="select-installments">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Array.from({ length: product.maxInstallments }, (_, i) => i + 1).map((num) => (
-                  <SelectItem key={num} value={num.toString()}>
-                    {num} cuota{num > 1 ? 's' : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              Frecuencia de pago: {frequencyLabels[product.paymentFrequency] || product.paymentFrequency}
-            </p>
+            <Label>Plan de Pago</Label>
+            <div className="rounded-lg border bg-muted/50 p-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-semibold" data-testid="text-installments-display">
+                    {product.maxInstallments} cuotas
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Frecuencia: {frequencyLabels[product.paymentFrequency] || product.paymentFrequency}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-muted-foreground">Configurado por</p>
+                  <p className="text-xs font-medium">Administrador</p>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="rounded-lg bg-muted p-4 space-y-2">
