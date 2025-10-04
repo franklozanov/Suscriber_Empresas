@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { ProductCard } from "@/components/ProductCard";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
-import type { Service, Subscription } from "@shared/schema";
+import type { Service, Subscription, InsertSubscription } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 // TODO: Replace with actual user ID from auth context when implemented
 const TEMP_USER_ID = "temp-user-1";
@@ -12,6 +14,7 @@ export default function Products() {
   const [, setLocation] = useLocation();
   const [selectedProduct, setSelectedProduct] = useState<Service | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const { toast } = useToast();
 
   // Fetch all services
   const { data: services = [], isLoading: servicesLoading } = useQuery<Service[]>({
@@ -24,6 +27,29 @@ export default function Products() {
     queryFn: () => fetch(`/api/subscriptions/user/${TEMP_USER_ID}`).then(res => res.json()),
   });
 
+  // Create subscription mutation
+  const createSubscriptionMutation = useMutation({
+    mutationFn: async (newSubscription: InsertSubscription) => {
+      const res = await apiRequest("POST", "/api/subscriptions", newSubscription);
+      return await res.json() as Subscription;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/user", TEMP_USER_ID] });
+      toast({
+        title: "Suscripción creada",
+        description: "Tu suscripción ha sido creada exitosamente",
+      });
+      setModalOpen(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "No se pudo crear la suscripción",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubscribe = (service: Service) => {
     setSelectedProduct(service);
     setModalOpen(true);
@@ -33,13 +59,44 @@ export default function Products() {
     setLocation(`/service/${serviceId}`);
   };
 
-  const handleConfirmSubscription = (data: {
+  const handleConfirmSubscription = async (data: {
     productId: string;
     initialPayment: number;
     installments: number;
   }) => {
-    console.log("Subscription confirmed:", data);
-    // Aquí se procesaría la suscripción
+    if (!selectedProduct) return;
+
+    // Generate subscription code (SR + 4 digits)
+    const subscriptionCode = `SR${String(subscriptions.length + 1).padStart(4, '0')}`;
+    
+    // Calculate next payment date based on frequency
+    const nextPaymentDate = new Date();
+    const frequency = selectedProduct.paymentFrequency.toLowerCase();
+    
+    if (frequency === "mensual" || frequency === "monthly") {
+      nextPaymentDate.setMonth(nextPaymentDate.getMonth() + 1);
+    } else if (frequency === "semanal" || frequency === "weekly") {
+      nextPaymentDate.setDate(nextPaymentDate.getDate() + 7);
+    } else if (frequency === "quincenal" || frequency === "biweekly") {
+      nextPaymentDate.setDate(nextPaymentDate.getDate() + 15);
+    } else if (frequency === "diaria" || frequency === "daily") {
+      nextPaymentDate.setDate(nextPaymentDate.getDate() + 1);
+    }
+
+    const newSubscription: InsertSubscription = {
+      userId: TEMP_USER_ID,
+      serviceId: selectedProduct.id,
+      subscriptionCode,
+      totalAmount: selectedProduct.price,
+      paidAmount: data.initialPayment.toString(),
+      totalInstallments: data.installments,
+      paidInstallments: 0,
+      nextPaymentDate,
+      frequency: selectedProduct.paymentFrequency,
+      status: "active",
+    };
+
+    createSubscriptionMutation.mutate(newSubscription);
   };
 
   // Get service IDs that have active subscriptions
