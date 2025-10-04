@@ -16,6 +16,14 @@ const mockProducts = [
     isSubscribed: true,
     startDate: "2024-01-15",
     endDate: "2024-12-31",
+    includes: [
+      "Acceso a todas las funcionalidades premium",
+      "Soporte prioritario 24/7",
+      "Almacenamiento ilimitado",
+      "Reportes avanzados y analytics",
+      "API de integración",
+      "Capacitación personalizada",
+    ],
   },
   {
     id: "2",
@@ -28,6 +36,12 @@ const mockProducts = [
     isSubscribed: false,
     startDate: "2024-02-01",
     endDate: "2024-11-30",
+    includes: [
+      "Acceso a funcionalidades básicas",
+      "Soporte por email",
+      "5 GB de almacenamiento",
+      "Reportes básicos",
+    ],
   },
   {
     id: "3",
@@ -40,6 +54,14 @@ const mockProducts = [
     isSubscribed: false,
     startDate: "2024-01-01",
     endDate: "2025-01-01",
+    includes: [
+      "Todo lo incluido en Premium",
+      "Usuarios ilimitados",
+      "Gestión de equipos",
+      "SSO y autenticación avanzada",
+      "SLA garantizado 99.9%",
+      "Gestor de cuenta dedicado",
+    ],
   },
   {
     id: "4",
@@ -52,6 +74,12 @@ const mockProducts = [
     isSubscribed: false,
     startDate: "2024-03-01",
     endDate: "2024-09-01",
+    includes: [
+      "10 horas de consultoría mensual",
+      "Asesoría personalizada",
+      "Documentación especializada",
+      "Seguimiento y reportes",
+    ],
   },
 ];
 

@@ -27,6 +27,15 @@ This is a Colombian subscription billing platform web application that enables c
   - First 3 included features with checkmarks (+ count if more)
   - Reduced text sizes for codes and values (2/3 of original)
 
+**Active Subscriptions Display (Products Page):**
+- "Mis Suscripciones Activas" cards display complete service information:
+  - Service name shown in card background image area
+  - No duplicate title to save space
+  - Service period dates (start and end) with Colombian format
+  - Complete list of included features/benefits with checkmarks
+  - "Suscrito" badge and "Ver Detalles" button
+- Non-subscribed services show: name, description, and price
+
 **Subscription & Payment Flow:**
 - Number of installments is pre-configured by administrator (not user-selectable)
 - User only selects initial payment amount (optional)
