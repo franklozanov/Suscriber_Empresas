@@ -4,6 +4,28 @@ This is a Colombian subscription billing platform web application that enables c
 
 ## Recent Changes (October 2024)
 
+**Payment Processing System (October 4, 2024):**
+- Implemented complete payment processing flow with POST /api/payments endpoint
+- Connected ServiceDetail page to real APIs (GET /api/services/:id, GET /api/subscriptions/user/:userId)
+- Integrated PaymentAdjustmentModal with payment mutation for processing installment payments
+- Added "Pagar Cuota" (pay installment) and "Pagar Total" (pay full) functionality
+- Payment modal shows suggested payment per installment with warnings for over/underpayment
+- Automatic recalculation of paidInstallments and nextPaymentDate after each payment
+- Error handling with res.ok checks for 404 services and failed API requests
+- Protected against division by zero when remainingInstallments = 0
+- Query invalidation ensures UI updates after successful payments
+
+**Subscription Creation System:**
+- Implemented subscription creation flow with POST /api/subscriptions endpoint
+- Connected Products page to real service APIs (GET /api/services)
+- SubscriptionModal allows users to select initial payment amount
+- Subscription codes auto-generated (SR0001, SR0002, etc.)
+- Frequency handling supports both Spanish (Mensual, Semanal, Quincenal) and English (Monthly, Weekly, Biweekly)
+- Next payment date calculated based on configured frequency
+- Temporary userId "temp-user-1" used until authentication is implemented
+
+## Recent Changes (October 2024)
+
 **Navigation & Layout:**
 - Implemented collapsible sidebar navigation with all main sections (Servicios, Perfil, Medios de Pago, Configuración)
 - Removed standalone "Panel" - now integrated within service detail views

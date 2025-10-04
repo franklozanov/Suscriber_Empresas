@@ -76,11 +76,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/subscriptions", async (req, res) => {
     try {
-      const validatedData = insertSubscriptionSchema.parse(req.body);
+      // Convert nextPaymentDate string to Date object if needed
+      const bodyWithDate = {
+        ...req.body,
+        nextPaymentDate: req.body.nextPaymentDate ? new Date(req.body.nextPaymentDate) : undefined
+      };
+      
+      const validatedData = insertSubscriptionSchema.parse(bodyWithDate);
       const subscription = await storage.createSubscription(validatedData);
       res.status(201).json(subscription);
-    } catch (error) {
-      res.status(400).json({ error: "Invalid subscription data" });
+    } catch (error: any) {
+      console.error("Subscription validation error:", error);
+      res.status(400).json({ error: error.message || "Invalid subscription data" });
     }
   });
 
