@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { ProductCard } from "@/components/ProductCard";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 
@@ -47,12 +48,17 @@ const mockProducts = [
 ];
 
 export default function Products() {
+  const [, setLocation] = useLocation();
   const [selectedProduct, setSelectedProduct] = useState<typeof mockProducts[0] | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
   const handleSubscribe = (product: typeof mockProducts[0]) => {
     setSelectedProduct(product);
     setModalOpen(true);
+  };
+
+  const handleViewDetails = (productId: string) => {
+    setLocation(`/service/${productId}`);
   };
 
   const handleConfirmSubscription = (data: {
@@ -83,7 +89,7 @@ export default function Products() {
                 <ProductCard
                   key={product.id}
                   {...product}
-                  onViewDetails={() => console.log("View details:", product.id)}
+                  onViewDetails={() => handleViewDetails(product.id)}
                 />
               ))}
             </div>

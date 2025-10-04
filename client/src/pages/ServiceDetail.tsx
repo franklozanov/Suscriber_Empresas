@@ -1,0 +1,257 @@
+import { useRoute, Link } from "wouter";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { ArrowLeft, Calendar, CreditCard, CheckCircle2, Clock, Package } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+
+// Mock data - replace with actual data from API
+const mockServices = {
+  "1": {
+    id: "1",
+    code: "SRV001",
+    name: "Servicio Premium",
+    description: "Acceso completo a todas las funcionalidades premium con soporte prioritario",
+  },
+  "2": {
+    id: "2",
+    code: "SRV002",
+    name: "Servicio Básico",
+    description: "Plan básico con funcionalidades esenciales para comenzar",
+  },
+  "3": {
+    id: "3",
+    code: "SRV003",
+    name: "Servicio Empresarial",
+    description: "Solución completa para empresas con múltiples usuarios y funciones avanzadas",
+  },
+  "4": {
+    id: "4",
+    code: "SRV004",
+    name: "Consultoría Especializada",
+    description: "Asesoría personalizada con expertos en el área",
+  },
+};
+
+// Mock subscriptions - replace with actual data from API
+const mockSubscriptions = {
+  "1": [
+    {
+      id: "sub-1",
+      serviceCode: "SRV001",
+      serviceName: "Servicio Premium",
+      totalAmount: 150000,
+      paidAmount: 130000,
+      totalInstallments: 12,
+      paidInstallments: 10,
+      nextPaymentDate: "2024-10-15",
+      frequency: "Mensual",
+      status: "active",
+    },
+    {
+      id: "sub-2",
+      serviceCode: "SRV001",
+      serviceName: "Servicio Premium",
+      totalAmount: 180000,
+      paidAmount: 90000,
+      totalInstallments: 12,
+      paidInstallments: 6,
+      nextPaymentDate: "2024-10-20",
+      frequency: "Mensual",
+      status: "active",
+    },
+  ],
+  "2": [
+    {
+      id: "sub-3",
+      serviceCode: "SRV002",
+      serviceName: "Servicio Básico",
+      totalAmount: 80000,
+      paidAmount: 60000,
+      totalInstallments: 8,
+      paidInstallments: 6,
+      nextPaymentDate: "2024-10-18",
+      frequency: "Quincenal",
+      status: "active",
+    },
+  ],
+};
+
+export default function ServiceDetail() {
+  const [, params] = useRoute("/service/:id");
+  const serviceId = params?.id || "1";
+  
+  const service = mockServices[serviceId as keyof typeof mockServices];
+  const subscriptions = mockSubscriptions[serviceId as keyof typeof mockSubscriptions] || [];
+
+  if (!service) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold mb-2">Servicio no encontrado</h2>
+          <Link href="/products">
+            <a>
+              <Button variant="outline">Volver a Servicios</Button>
+            </a>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      minimumFractionDigits: 0,
+    }).format(amount);
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="max-w-6xl mx-auto px-4 py-8">
+        <div className="mb-6">
+          <Link href="/products">
+            <a>
+              <Button variant="ghost" className="gap-2 mb-4" data-testid="button-back-to-services">
+                <ArrowLeft className="h-4 w-4" />
+                Volver a Servicios
+              </Button>
+            </a>
+          </Link>
+          
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="flex items-center gap-3 mb-2">
+                <h1 className="text-3xl font-bold">{service.name}</h1>
+                <Badge variant="outline" className="text-sm">
+                  Código: {service.code}
+                </Badge>
+              </div>
+              <p className="text-muted-foreground">{service.description}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="mb-6">
+          <h2 className="text-xl font-semibold mb-4">
+            Mis Suscripciones Activas ({subscriptions.length})
+          </h2>
+        </div>
+
+        <div className="space-y-6">
+          {subscriptions.map((subscription, index) => {
+            const progressPercentage = (subscription.paidAmount / subscription.totalAmount) * 100;
+            const remainingAmount = subscription.totalAmount - subscription.paidAmount;
+            const remainingInstallments = subscription.totalInstallments - subscription.paidInstallments;
+
+            return (
+              <Card key={subscription.id} data-testid={`subscription-card-${subscription.id}`}>
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        Suscripción #{index + 1}
+                        {subscription.status === "active" && (
+                          <Badge variant="default" className="bg-chart-2">
+                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                            Activa
+                          </Badge>
+                        )}
+                      </CardTitle>
+                      <CardDescription>Código: {subscription.serviceCode}</CardDescription>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm text-muted-foreground">Frecuencia</p>
+                      <p className="font-semibold">{subscription.frequency}</p>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <CreditCard className="h-4 w-4" />
+                        <span className="text-sm">Saldo</span>
+                      </div>
+                      <p className="text-2xl font-bold" data-testid={`balance-${subscription.id}`}>
+                        {formatCurrency(subscription.paidAmount)} / {formatCurrency(subscription.totalAmount)}
+                      </p>
+                      <Progress value={progressPercentage} className="h-2" />
+                      <p className="text-sm text-muted-foreground">
+                        Pendiente: {formatCurrency(remainingAmount)}
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Clock className="h-4 w-4" />
+                        <span className="text-sm">Cuotas</span>
+                      </div>
+                      <p className="text-2xl font-bold" data-testid={`installments-${subscription.id}`}>
+                        {subscription.paidInstallments} / {subscription.totalInstallments}
+                      </p>
+                      <Progress 
+                        value={(subscription.paidInstallments / subscription.totalInstallments) * 100} 
+                        className="h-2" 
+                      />
+                      <p className="text-sm text-muted-foreground">
+                        Pendientes: {remainingInstallments} cuotas
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Calendar className="h-4 w-4" />
+                        <span className="text-sm">Próximo Pago</span>
+                      </div>
+                      <p className="text-lg font-semibold">
+                        {new Date(subscription.nextPaymentDate).toLocaleDateString('es-CO', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {formatCurrency(remainingAmount / remainingInstallments)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2 pt-4 border-t">
+                    <Button variant="outline" size="sm" data-testid={`button-view-history-${subscription.id}`}>
+                      Ver Historial
+                    </Button>
+                    <Button variant="outline" size="sm" data-testid={`button-payment-methods-${subscription.id}`}>
+                      Método de Pago
+                    </Button>
+                    <Button variant="outline" size="sm" data-testid={`button-pause-${subscription.id}`}>
+                      Pausar
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+
+        {subscriptions.length === 0 && (
+          <Card className="border-dashed">
+            <CardContent className="flex flex-col items-center justify-center p-12">
+              <Package className="h-16 w-16 text-muted-foreground mb-4" />
+              <h3 className="font-semibold text-lg mb-2">No tienes suscripciones activas</h3>
+              <p className="text-muted-foreground text-center mb-4">
+                Aún no tienes suscripciones activas para este servicio
+              </p>
+              <Link href="/products">
+                <a>
+                  <Button>Ver Servicios Disponibles</Button>
+                </a>
+              </Link>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}

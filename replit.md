@@ -1,0 +1,131 @@
+# Overview
+
+This is a Colombian subscription billing platform web application that enables customers to create accounts, manage payment methods, subscribe to services with flexible payment plans, and receive DIAN-compliant electronic invoices. The platform supports both end users and administrators, with features for recurring payments, dunning management, and comprehensive reporting.
+
+## Recent Changes (October 2024)
+
+**Navigation & Layout:**
+- Implemented collapsible sidebar navigation with all main sections (Servicios, Perfil, Medios de Pago, Configuración)
+- Removed standalone "Panel" - now integrated within service detail views
+- Service detail pages accessible by clicking on subscribed services
+
+**Service Management:**
+- Service detail pages show all active subscriptions for a specific service
+- Multiple subscriptions for the same service are supported and displayed together
+- Each subscription displays:
+  - Payment progress (e.g., 130.000/150.000 COP)
+  - Installment progress (e.g., 10/12 cuotas)
+  - Next payment date and frequency
+  - Service identification by code (e.g., SRV001)
+
+**Profile & Security:**
+- Profile page reorganized with tabs: "Información Personal" and "Seguridad"
+- Security tab includes:
+  - Password change functionality
+  - Two-factor authentication (2FA) setup
+  - Active sessions management with device tracking
+  - Account deletion (danger zone)
+
+**Settings & Preferences:**
+- Notification preferences (email, SMS, payment reminders)
+- Communication preferences (marketing, newsletters)
+- Language and timezone settings
+
+# User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+# System Architecture
+
+## Frontend Architecture
+
+**Framework & Tooling:**
+- React with TypeScript as the primary UI framework
+- Vite as the build tool and development server
+- Wouter for lightweight client-side routing
+- TanStack Query (React Query) for server state management and data fetching
+
+**UI Component System:**
+- shadcn/ui components built on Radix UI primitives for accessible, composable interfaces
+- Tailwind CSS for utility-first styling with custom design tokens
+- Design system inspired by Stripe patterns emphasizing trust, clarity, and efficiency
+- Comprehensive theming support (light/dark mode) using CSS variables
+- Inter font family for optimal readability in data-dense interfaces
+
+**State Management:**
+- Local component state with React hooks
+- Server state managed through React Query with custom query client configuration
+- Theme state managed via Context API with localStorage persistence
+
+## Backend Architecture
+
+**Server Framework:**
+- Express.js as the HTTP server framework
+- TypeScript for type safety across the entire stack
+- Custom route registration system with modular organization
+- In-memory storage abstraction (MemStorage) designed for easy migration to persistent databases
+
+**Development Experience:**
+- Custom Vite middleware integration for HMR in development
+- Replit-specific plugins for enhanced development workflow
+- Request/response logging middleware for debugging
+- Centralized error handling
+
+## Data Storage Solutions
+
+**Database & ORM:**
+- Drizzle ORM configured for PostgreSQL (via Neon serverless)
+- Schema-first approach with type-safe database operations
+- WebSocket connection support for serverless PostgreSQL
+- Migration system configured in `drizzle.config.ts`
+- Zod integration for runtime validation through drizzle-zod
+
+**Current Schema:**
+- User authentication table with username/password
+- Designed for extension to support Colombian identity requirements (document types: CC, CE, NIT, PA)
+- Storage interface abstraction allows switching between in-memory and database implementations
+
+## Authentication & Authorization
+
+**Identity Management:**
+- Email/password authentication foundation
+- Session management using httpOnly cookies via connect-pg-simple
+- Planned email verification workflow before billing actions
+- Password reset with signed tokens
+- Support for Colombian document types (CC, CE, NIT, PA)
+
+**Consent & Compliance:**
+- Explicit Habeas Data consent capture per Ley 1581/2012
+- Consent metadata tracking (timestamp, IP, policy version)
+- Privacy policy integration with consent checkboxes
+
+## External Dependencies
+
+**Payment Service Providers (PSP Integration):**
+- **Wompi:** Primary PSP using acceptance token workflow and Payment Sources for tokenized card/Nequi payments, enabling future charges without user presence
+- **ePayco:** Secondary PSP with REST API supporting subscriptions and recurring billing (sandbox testing available)
+- Webhook handling with signature verification and idempotency for payment events (paid, failed, canceled, refund)
+
+**Electronic Invoicing (DIAN Compliance):**
+- Integration with DIAN electronic invoicing system for Colombian tax compliance
+- UBL 2.1 XML format support
+- PDF and XML storage for invoice downloads
+- Triggered automatically on successful payments when legally required
+
+**Email & SMS Notifications:**
+- Email delivery for payment reminders and account notifications
+- SMS messaging for subscription alerts and payment reminders
+- Configurable notification frequencies (daily, weekly, biweekly, monthly)
+
+**Third-Party UI Libraries:**
+- Radix UI primitives for accessible components (dialogs, dropdowns, selects, etc.)
+- Lucide React for consistent iconography
+- date-fns for date manipulation and formatting
+- cmdk for command palette functionality
+- embla-carousel-react for carousel implementations
+
+**Development Tools:**
+- ESBuild for production bundling
+- PostCSS with Tailwind and Autoprefixer
+- tsx for TypeScript execution in development
+- Replit-specific development plugins (cartographer, dev-banner, runtime-error-modal)

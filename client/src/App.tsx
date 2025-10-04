@@ -9,6 +9,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
 import Products from "@/pages/Products";
+import ServiceDetail from "@/pages/ServiceDetail";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
 import PaymentMethods from "@/pages/PaymentMethods";
@@ -18,10 +19,11 @@ import AdminDashboard from "@/pages/AdminDashboard";
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={() => <Redirect to="/dashboard" />} />
+      <Route path="/" component={() => <Redirect to="/products" />} />
       <Route path="/auth" component={Auth} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/products" component={Products} />
+      <Route path="/service/:id" component={ServiceDetail} />
       <Route path="/profile" component={Profile} />
       <Route path="/settings" component={Settings} />
       <Route path="/payment-methods" component={PaymentMethods} />

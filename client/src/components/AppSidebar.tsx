@@ -24,11 +24,6 @@ import { ThemeToggle } from "./ThemeToggle";
 
 const menuItems = [
   {
-    title: "Panel",
-    url: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
     title: "Servicios",
     url: "/products",
     icon: Package,
@@ -74,17 +69,16 @@ export function AppSidebar() {
             <SidebarMenu>
               {menuItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
-                  <Link href={item.url}>
-                    <a>
-                      <SidebarMenuButton 
-                        isActive={location === item.url}
-                        data-testid={`sidebar-link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
-                      >
-                        <item.icon className="h-4 w-4" />
-                        <span>{item.title}</span>
-                      </SidebarMenuButton>
-                    </a>
-                  </Link>
+                  <SidebarMenuButton 
+                    asChild
+                    isActive={location === item.url}
+                    data-testid={`sidebar-link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                  >
+                    <Link href={item.url}>
+                      <item.icon className="h-4 w-4" />
+                      <span>{item.title}</span>
+                    </Link>
+                  </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
