@@ -1,100 +1,36 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { ProductCard } from "@/components/ProductCard";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
+import type { Service, Subscription } from "@shared/schema";
 
-//todo: remove mock functionality
-const mockProducts = [
-  {
-    id: "1",
-    code: "SRV001",
-    name: "Servicio Premium",
-    description: "Acceso completo a todas las funcionalidades premium con soporte prioritario",
-    price: 150000,
-    paymentFrequency: "monthly",
-    maxInstallments: 12,
-    isSubscribed: true,
-    startDate: "2024-01-15",
-    endDate: "2024-12-31",
-    includes: [
-      "Acceso a todas las funcionalidades premium",
-      "Soporte prioritario 24/7",
-      "Almacenamiento ilimitado",
-      "Reportes avanzados y analytics",
-      "API de integración",
-      "Capacitación personalizada",
-    ],
-  },
-  {
-    id: "2",
-    code: "SRV002",
-    name: "Servicio Básico",
-    description: "Plan básico con funcionalidades esenciales para comenzar",
-    price: 50000,
-    paymentFrequency: "monthly",
-    maxInstallments: 6,
-    isSubscribed: false,
-    startDate: "2024-02-01",
-    endDate: "2024-11-30",
-    includes: [
-      "Acceso a funcionalidades básicas",
-      "Soporte por email",
-      "5 GB de almacenamiento",
-      "Reportes básicos",
-    ],
-  },
-  {
-    id: "3",
-    code: "SRV003",
-    name: "Servicio Empresarial",
-    description: "Solución completa para empresas con múltiples usuarios y funciones avanzadas",
-    price: 350000,
-    paymentFrequency: "monthly",
-    maxInstallments: 12,
-    isSubscribed: false,
-    startDate: "2024-01-01",
-    endDate: "2025-01-01",
-    includes: [
-      "Todo lo incluido en Premium",
-      "Usuarios ilimitados",
-      "Gestión de equipos",
-      "SSO y autenticación avanzada",
-      "SLA garantizado 99.9%",
-      "Gestor de cuenta dedicado",
-    ],
-  },
-  {
-    id: "4",
-    code: "SRV004",
-    name: "Consultoría Especializada",
-    description: "Asesoría personalizada con expertos en el área",
-    price: 200000,
-    paymentFrequency: "weekly",
-    maxInstallments: 8,
-    isSubscribed: false,
-    startDate: "2024-03-01",
-    endDate: "2024-09-01",
-    includes: [
-      "10 horas de consultoría mensual",
-      "Asesoría personalizada",
-      "Documentación especializada",
-      "Seguimiento y reportes",
-    ],
-  },
-];
+// TODO: Replace with actual user ID from auth context when implemented
+const TEMP_USER_ID = "temp-user-1";
 
 export default function Products() {
   const [, setLocation] = useLocation();
-  const [selectedProduct, setSelectedProduct] = useState<typeof mockProducts[0] | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<Service | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
-  const handleSubscribe = (product: typeof mockProducts[0]) => {
-    setSelectedProduct(product);
+  // Fetch all services
+  const { data: services = [], isLoading: servicesLoading } = useQuery<Service[]>({
+    queryKey: ["/api/services"],
+  });
+
+  // Fetch user subscriptions
+  const { data: subscriptions = [], isLoading: subscriptionsLoading } = useQuery<Subscription[]>({
+    queryKey: ["/api/subscriptions/user", TEMP_USER_ID],
+    queryFn: () => fetch(`/api/subscriptions/user/${TEMP_USER_ID}`).then(res => res.json()),
+  });
+
+  const handleSubscribe = (service: Service) => {
+    setSelectedProduct(service);
     setModalOpen(true);
   };
 
-  const handleViewDetails = (productId: string) => {
-    setLocation(`/service/${productId}`);
+  const handleViewDetails = (serviceId: string) => {
+    setLocation(`/service/${serviceId}`);
   };
 
   const handleConfirmSubscription = (data: {
@@ -106,28 +42,58 @@ export default function Products() {
     // Aquí se procesaría la suscripción
   };
 
-  const subscribedProducts = mockProducts.filter((p) => p.isSubscribed);
-  const availableProducts = mockProducts.filter((p) => !p.isSubscribed);
+  // Get service IDs that have active subscriptions
+  const subscribedServiceIds = new Set(
+    subscriptions
+      .filter(sub => sub.status === "active")
+      .map(sub => sub.serviceId)
+  );
+
+  const subscribedServices = services.filter(s => subscribedServiceIds.has(s.id));
+  const availableServices = services.filter(s => !subscribedServiceIds.has(s.id));
+
+  const isLoading = servicesLoading || subscriptionsLoading;
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <p className="text-muted-foreground">Cargando servicios...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-4 py-8">
-        {subscribedProducts.length > 0 && (
+        {subscribedServices.length > 0 && (
           <div className="mb-12">
             <div className="flex items-center gap-2 mb-6">
               <h2 className="text-2xl font-bold">Mis Suscripciones Activas</h2>
               <span className="px-3 py-1 rounded-full bg-primary text-primary-foreground text-sm font-medium">
-                {subscribedProducts.length}
+                {subscribedServices.length}
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {subscribedProducts.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  {...product}
-                  onViewDetails={() => handleViewDetails(product.id)}
-                />
-              ))}
+              {subscribedServices.map((service) => {
+                const subscription = subscriptions.find(sub => sub.serviceId === service.id && sub.status === "active");
+                return (
+                  <ProductCard
+                    key={service.id}
+                    id={service.id}
+                    code={service.code}
+                    name={service.name}
+                    description={service.description}
+                    price={parseFloat(service.price)}
+                    paymentFrequency={service.paymentFrequency}
+                    maxInstallments={service.maxInstallments}
+                    isSubscribed={true}
+                    startDate={service.startDate ? new Date(service.startDate).toISOString().split('T')[0] : ""}
+                    endDate={service.endDate ? new Date(service.endDate).toISOString().split('T')[0] : ""}
+                    includes={service.includes}
+                    onViewDetails={() => handleViewDetails(service.id)}
+                  />
+                );
+              })}
             </div>
           </div>
         )}
@@ -140,11 +106,21 @@ export default function Products() {
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {availableProducts.map((product) => (
+            {availableServices.map((service) => (
               <ProductCard
-                key={product.id}
-                {...product}
-                onSubscribe={() => handleSubscribe(product)}
+                key={service.id}
+                id={service.id}
+                code={service.code}
+                name={service.name}
+                description={service.description}
+                price={parseFloat(service.price)}
+                paymentFrequency={service.paymentFrequency}
+                maxInstallments={service.maxInstallments}
+                isSubscribed={false}
+                startDate=""
+                endDate=""
+                includes={service.includes}
+                onSubscribe={() => handleSubscribe(service)}
               />
             ))}
           </div>
@@ -154,7 +130,16 @@ export default function Products() {
       <SubscriptionModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        product={selectedProduct}
+        product={selectedProduct ? {
+          id: selectedProduct.id,
+          code: selectedProduct.code,
+          name: selectedProduct.name,
+          description: selectedProduct.description,
+          price: parseFloat(selectedProduct.price),
+          paymentFrequency: selectedProduct.paymentFrequency,
+          maxInstallments: selectedProduct.maxInstallments,
+          includes: selectedProduct.includes,
+        } : null}
         onConfirm={handleConfirmSubscription}
       />
     </div>
