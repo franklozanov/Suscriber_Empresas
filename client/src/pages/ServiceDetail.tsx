@@ -76,6 +76,7 @@ const mockSubscriptions = {
   "1": [
     {
       id: "sub-1",
+      subscriptionCode: "SR0001",
       serviceCode: "SRV001",
       serviceName: "Servicio Premium",
       totalAmount: 150000,
@@ -88,6 +89,7 @@ const mockSubscriptions = {
     },
     {
       id: "sub-2",
+      subscriptionCode: "SR0002",
       serviceCode: "SRV001",
       serviceName: "Servicio Premium",
       totalAmount: 180000,
@@ -102,6 +104,7 @@ const mockSubscriptions = {
   "2": [
     {
       id: "sub-3",
+      subscriptionCode: "SR0003",
       serviceCode: "SRV002",
       serviceName: "Servicio Básico",
       totalAmount: 80000,
@@ -243,10 +246,10 @@ export default function ServiceDetail() {
             return (
               <Card key={subscription.id} data-testid={`subscription-card-${subscription.id}`}>
                 <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div>
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1">
                       <CardTitle className="flex items-center gap-2">
-                        Suscripción #{index + 1}
+                        {service.name}
                         {subscription.status === "active" && (
                           <Badge variant="default" className="bg-chart-2">
                             <CheckCircle2 className="h-3 w-3 mr-1" />
@@ -254,26 +257,26 @@ export default function ServiceDetail() {
                           </Badge>
                         )}
                       </CardTitle>
-                      <CardDescription>Código: {subscription.serviceCode}</CardDescription>
+                      <CardDescription className="text-xs mt-1">Código: {subscription.subscriptionCode}</CardDescription>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm text-muted-foreground">Frecuencia</p>
-                      <p className="font-semibold">{subscription.frequency}</p>
+                    <div className="text-right flex-shrink-0">
+                      <p className="text-xs text-muted-foreground">Frecuencia</p>
+                      <p className="font-semibold text-sm">{subscription.frequency}</p>
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 text-muted-foreground">
                         <CreditCard className="h-4 w-4" />
                         <span className="text-sm">Saldo</span>
                       </div>
-                      <p className="text-2xl font-bold" data-testid={`balance-${subscription.id}`}>
+                      <p className="text-xl font-bold" data-testid={`balance-${subscription.id}`}>
                         {formatCurrency(subscription.paidAmount)} / {formatCurrency(subscription.totalAmount)}
                       </p>
                       <Progress value={progressPercentage} className="h-2" />
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         Pendiente: {formatCurrency(remainingAmount)}
                       </p>
                     </div>
@@ -283,14 +286,14 @@ export default function ServiceDetail() {
                         <Clock className="h-4 w-4" />
                         <span className="text-sm">Cuotas</span>
                       </div>
-                      <p className="text-2xl font-bold" data-testid={`installments-${subscription.id}`}>
+                      <p className="text-xl font-bold" data-testid={`installments-${subscription.id}`}>
                         {subscription.paidInstallments} / {subscription.totalInstallments}
                       </p>
                       <Progress 
                         value={(subscription.paidInstallments / subscription.totalInstallments) * 100} 
                         className="h-2" 
                       />
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         Pendientes: {remainingInstallments} cuotas
                       </p>
                     </div>
@@ -298,18 +301,41 @@ export default function ServiceDetail() {
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 text-muted-foreground">
                         <Calendar className="h-4 w-4" />
-                        <span className="text-sm">Próximo Pago</span>
+                        <span className="text-sm">Período</span>
                       </div>
-                      <p className="text-lg font-semibold">
-                        {new Date(subscription.nextPaymentDate).toLocaleDateString('es-CO', {
+                      <p className="text-xs font-medium">
+                        {new Date(service.startDate).toLocaleDateString('es-CO', {
+                          day: '2-digit',
+                          month: 'short',
+                        })}
+                      </p>
+                      <p className="text-xs font-medium">
+                        {new Date(service.endDate).toLocaleDateString('es-CO', {
                           day: '2-digit',
                           month: 'short',
                           year: 'numeric',
                         })}
                       </p>
-                      <p className="text-sm text-muted-foreground">
-                        {formatCurrency(remainingAmount / remainingInstallments)}
-                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Check className="h-4 w-4" />
+                        <span className="text-sm">Incluye</span>
+                      </div>
+                      <ul className="space-y-1">
+                        {service.includes.slice(0, 3).map((item, idx) => (
+                          <li key={idx} className="flex items-start gap-1 text-xs">
+                            <Check className="h-3 w-3 text-chart-2 mt-0.5 flex-shrink-0" />
+                            <span className="line-clamp-1">{item}</span>
+                          </li>
+                        ))}
+                        {service.includes.length > 3 && (
+                          <li className="text-xs text-muted-foreground pl-4">
+                            +{service.includes.length - 3} más
+                          </li>
+                        )}
+                      </ul>
                     </div>
                   </div>
 

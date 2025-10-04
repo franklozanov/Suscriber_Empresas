@@ -40,8 +40,8 @@ export function ProductCard({
               className="w-full h-full object-cover"
             />
           ) : (
-            <div className="text-6xl font-bold text-muted-foreground/20">
-              {code}
+            <div className="text-5xl font-bold text-muted-foreground/20 text-center px-4">
+              {name}
             </div>
           )}
           {isSubscribed && (
@@ -49,11 +49,6 @@ export function ProductCard({
               <Check className="h-6 w-6 text-primary-foreground" />
             </div>
           )}
-          <div className="absolute top-4 left-4">
-            <Badge variant="secondary" className="font-mono">
-              {code}
-            </Badge>
-          </div>
         </div>
       </CardHeader>
       <CardContent className="pt-6">

@@ -15,12 +15,17 @@ This is a Colombian subscription billing platform web application that enables c
   - Start date and end date (service validity period)
   - List of included features/benefits with checkmarks
   - Service code and description
+- Main display shows SERVICE NAME (e.g., "Servicio Premium") instead of service code
 - Multiple subscriptions for the same service are supported and displayed together
-- Each subscription displays:
+- Each subscription has a unique subscription code (SR0001, SR0002, etc.)
+- Each subscription card displays:
+  - Service name as title (not "Suscripción #1")
+  - Unique subscription code (SR0001, SR0002, etc.) in smaller text
   - Payment progress (e.g., 130.000/150.000 COP)
   - Installment progress (e.g., 10/12 cuotas)
-  - Next payment date and frequency
-  - Service identification by code (e.g., SRV001)
+  - Service period dates (start and end)
+  - First 3 included features with checkmarks (+ count if more)
+  - Reduced text sizes for codes and values (2/3 of original)
 
 **Subscription & Payment Flow:**
 - Number of installments is pre-configured by administrator (not user-selectable)
