@@ -1,0 +1,25 @@
+Quiero elaborar una app web para recibir pagos recurrendes de usuarios en colombia por un servicio. Indicame cual seria el paso a paso para iniciar a desarrollar esta app, que lenguajes debo utilzar, que herramientas debo utilizar y repositorios puedo utilizar y ayudame a estructurar el proyecto por etapas para desarrollarlo con tu ayuda y otros elementos de desarrollo e IA. Las funciones básicas serian:
+Esto se va a realizar inicialmente en un servidor local en mi casa, por lo que toda la infraestructura debe ser conforme a esto, también presenta cuales son los requerimientos para este servidor básico para comprarlo.
+Usuario: 
+Crear mi perfil y loguearme, solicitar Nombre, correo, teléfono, documento de identidad.
+En el menu de inicio basicamente poder visualizer los productos adquiridos o la suscripcion. La típica distribución, una barra lateral con las funciones o opciones del sistema y en medio cuadros con ima imagen en el medio indicando los servicios disponibles y cules se encuentre suscrito (con un check) o el botón suscribirse.
+Cuando ya se encuentre suscrito aparece debajo del recuadro del producto, subscrito, si no aparece el boton de Suscribir. 
+Al suscribirse el usuario visualiza el costo de la suscripción y el plan de pagos, ejemplo, Si la suscripción complete cuesta 150.000COP, el puede elegir dar un pago incial de el valor que el quierea y el resto se le divide y muestra automáticamente a las cuotas a la saque haya sido programado este producto. También puede seleccionar varias suscripciones. Cada suscripción tiene un identificador, generalmente un código de 2,3,4 dígitos que se configura desde la administración del servicio. 
+Una vez suscrito, el usuario debe recibir un correo y mensaje de texto recordándole el pago de la suscripcion, en la frecuencia que se establezca de para cada servicio (Diaria, semanal, quincenal, mensual, etc)
+Debe poder habilitarse una pasarela de pagos y aceptar pagos con tarjetas débito y crédito, PSE, Apple Pay y Google Pay, de manera que el pago se pueda hacer lo más rápido posible.
+Una vez adquirida la suscripción el usuario debe ser sus suscripciones activas y el número de suscripción en letra grande, al igual que la fecha de finalización de la suscripción. Todo ingresando al servicio que adquirio. 
+Anadir las demás configuraciones genéricas de una cuetna, como editar información persona, configuración de seguridad, etc.
+
+Administrador del sistema
+Van a haber dos tipos de usuario, el administrador del sistema y usuarios que gestionan clientes. 
+El administrador del sistema debe poder:
+La pagina de inicio debe ser diferente a la de los clientes, de manera que permita loguearse de manera diferenciada clientes/empleados.
+Poder crear, editar, bloquear y gestionar usuarios y grupos de permisos para el software. 
+Crear los productos y servicios. Cada servicio debe poder editar la frecuencia del cobro de la suscripción, fecha de inicio y de finalización, valor del servicio completo, costo de las cuotas de acuerdo a la frecuencia de pago. Debe poder colocar Los beneficios que tiene la suscripción, ya sea un texto o en imágenes para que se visualice den lado del cliente.
+Crear centros de trabajo, zonas y asignar zonas (usuarios) a un Administrador de zona. Esto para poder visualizar cuantos clientes tiene asiganada cada zona y cada centro de trabajo y cada administrador de zona cuantos clientes han pagado, cuantos están pendientes por pagar y cuantas cuotas están pagadas/pendientes.
+Configurara las cuentas a las cuales se van recibir los pagos ( si esto se puede hacer dentro de la app) si no solo informativo para proveer la información al proveedor de servicios de pagos para apps. 
+Un módulo para administrar los permisos de los administradores de zona, para decidir que funciones pueden o no administrar dentro del software. 
+
+Los demás tipos de usuarios se crean igual que el administrador del sistema, pero el administrador principal decide que funciones.
+
+Actualiza estos requerimientos de manera más detallada y técnica, complementa con los requerimientos generales de desrrollo para un sitio web en cuanto a usabildiad, escalabildad a otros dispositivos y tamaños de pantalla, seguridad, de manera uqe me permita tener este documento como guía para desarrollar el MVP.

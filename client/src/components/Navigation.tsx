@@ -8,7 +8,7 @@ export function Navigation() {
 
   const navItems = [
     { path: "/dashboard", label: "Panel", icon: LayoutDashboard },
-    { path: "/plans", label: "Planes", icon: Package },
+    { path: "/products", label: "Servicios", icon: Package },
     { path: "/profile", label: "Perfil", icon: User },
   ];
 

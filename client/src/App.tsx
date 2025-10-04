@@ -7,7 +7,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { Navigation } from "@/components/Navigation";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
-import Plans from "@/pages/Plans";
+import Products from "@/pages/Products";
 import Profile from "@/pages/Profile";
 import Auth from "@/pages/Auth";
 import AdminDashboard from "@/pages/AdminDashboard";
@@ -18,7 +18,7 @@ function Router() {
       <Route path="/" component={() => <Redirect to="/dashboard" />} />
       <Route path="/auth" component={Auth} />
       <Route path="/dashboard" component={Dashboard} />
-      <Route path="/plans" component={Plans} />
+      <Route path="/products" component={Products} />
       <Route path="/profile" component={Profile} />
       <Route path="/admin" component={AdminDashboard} />
       <Route component={NotFound} />
