@@ -1,0 +1,272 @@
+1) Product Objective & Scope
+
+Objective. Build a web application that lets customers in Colombia create an account, provide identification data, tokenize a payment method, and authorize recurring charges (monthly/annual or usage-based). The system must comply with Colombian data protection (Law 1581/2012), e-invoicing (DIAN) where applicable, and PCI DSS by delegating card data to the payment processor. 
+Función Pública
++2
+DIAN
++2
+
+Primary roles.
+
+End user: register, log in, manage profile (name, email, phone, ID type/number), add/update payment method, subscribe/cancel, view payments and invoices.
+
+Admin/Operations: manage plans, monitor subscriptions, handle retries (dunning), cancel/pause, export reports, download DIAN invoice files, view metrics.
+
+2) Core Functional Requirements (MVP)
+2.1 Identity & Authentication
+
+Registration/Login: email + password (or IdP). Email verification is required before enabling billing actions.
+
+Profile form (required fields):
+full_name, email, phone_number, document_type (CC, CE, NIT, PA, etc.), document_number.
+
+Session management: session cookies (httpOnly) or JWT; device logout; password reset with signed token.
+
+Consent capture: explicit checkbox with link to Privacy Policy (Habeas Data consent; store timestamp, IP, version). 
+Función Pública
+
+2.2 Payments (Tokenization & Recurring)
+
+PSP integration: use hosted/redirect or tokenized sources so your servers never see PAN/CVV.
+
+Wompi: Acceptance token workflow + Payment Sources (cards/Nequi), allowing future charges without user presence. 
+docs.wompi.co
++1
+
+ePayco: REST API with Subscriptions/Recaudo (sandbox for testing). 
+docs.epayco.com
++1
+
+Create subscription: link plan + payment_source at the PSP, mirror status locally.
+
+Billing cycle & retries: automatic charge on period start; configurable dunning (e.g., day 0, +2, +5); notify user on failure.
+
+Webhooks: handle paid, failed, canceled, refund with signature verification and idempotency.
+
+2.3 E-Invoicing (when legally required)
+
+On successful payment, create a sales invoice through the DIAN electronic invoicing flow (own connector/PT or DIAN’s free service), store the PDF and XML (UBL 2.1) for download. 
+DIAN
++1
+
+2.4 Subscription Management
+
+Change plan (effective next period, with optional proration).
+
+Cancel immediately or at period end.
+
+Update payment method and secondary method (optional).
+
+2.5 Customer Communications
+
+Transactional email for welcome, payment success/failure, dunning reminders. Optional WhatsApp for critical events.
+
+3) Non-Functional Requirements
+3.1 Security & Privacy
+
+Data minimization: collect only fields required for identity, billing, and invoicing.
+
+PII protection: encrypt PII at rest; restrict access by role; audit access to profiles.
+
+Transport security: TLS 1.2+ end-to-end.
+
+Secrets: managed via a vault (cloud KMS), quarterly rotation.
+
+3.2 Performance, Availability & Operations
+
+Availability: ≥ 99.5% monthly.
+
+Latency targets: API p95 < 500 ms; webhook ACK < 2 s.
+
+Backups: daily DB snapshots; RPO ≤ 24 h; RTO ≤ 4 h.
+
+Observability: error tracking, logs with correlation IDs, uptime checks, webhook failure alerts.
+
+3.3 Data Retention
+
+Accounting records & supporting documents: retain at least 10 years per the Colombian Commercial Code, Article 60. (Tax retention rules may impose additional periods—coordinate with your accountant.) 
+Función Pública
+
+4) Architecture & Stack (recommended)
+
+Frontend: Next.js (React) + TypeScript (App Router).
+
+Backend: NestJS (Node/TS) or FastAPI (Python).
+
+Database: PostgreSQL (Neon/Supabase/Cloud SQL).
+
+Infra: Vercel (FE) + Railway/Render/Fly.io (BE).
+
+Object storage: S3-compatible (invoices, exports).
+
+Auth: NextAuth or hosted IdP (Auth0/Clerk).
+
+Messaging: SendGrid/SES (email); Twilio (optional).
+
+Payments: Wompi or ePayco (see §2.2). 
+docs.wompi.co
++2
+docs.wompi.co
++2
+
+5) Data Model (minimum)
+
+users: id, name, email (unique), phone, document_type, document_number, password_hash (if not using IdP), created_at, updated_at.
+
+plans: id, name, price_cents, currency (COP), interval (month|year), active.
+
+subscriptions: id, user_id, plan_id, processor (wompi|epayco), payment_source_id, status (trialing|active|past_due|canceled), current_period_start/end, canceled_at.
+
+invoices: id, subscription_id, amount_cents, status (paid|failed|void), processor_charge_id, dian_uuid?, pdf_url?, xml_url?, issued_at, paid_at.
+
+webhook_events: id, source, type, payload_json, signature_ok, received_at, processed_at.
+
+Never store PAN/CVV. Persist only PSP tokens/IDs (Payment Sources). 
+docs.wompi.co
+
+6) Regulatory Requirements (Colombia)
+6.1 Personal Data Protection (Habeas Data)
+
+Legal basis. Law 1581 of 2012 and its regulations govern personal data processing in Colombia; they apply to processing carried out in Colombia or when Colombian law applies extraterritorially. The SIC (Superintendencia de Industria y Comercio) oversees compliance and operates the RNBD (National Registry of Databases). 
+Función Pública
++1
+
+Obligations (high-level):
+
+Privacy Policy & Consent: publish a clear policy (purposes, rights, contact) and obtain prior, express, informed consent; keep evidence of authorization. 
+Ministerio de Justicia
+
+Data subject rights (ARCO): enable access, rectification, cancellation/suppression, and objection. 
+Función Pública
+
+Processor contracts: bind processors (e.g., cloud, PSP) to follow your policy and security standards. 
+Superintendencia de Industria y Comercio
+
+RNBD registration: if you meet SIC criteria, register and update your databases in the RNBD within SIC timelines. 
+rnbd.sic.gov.co
+
+International transfers: only to countries with adequate protection or with express consent and safeguards, per the regulatory framework (e.g., Decree 1377/2013 and the unified decrees). 
+Función Pública
++1
+
+What you collect (MVP): Name, email, phone, ID type/number, plus billing metadata. Treat all as PII and limit use to subscription, billing and legal compliance.
+
+6.2 E-Invoicing (DIAN)
+
+Mandate & model. DIAN’s e-invoicing regime requires prior validation of electronic sales invoices; technical Annex 1.9 defines structure and validations (XML UBL 2.1 + DIAN extensions). Your app must integrate with DIAN (directly, via a Proveedor Tecnológico, or the DIAN free service) to issue validated e-invoices after successful charges. 
+DIAN
++1
+
+Artifacts to store/serve: PDF (human-readable) and XML UBL 2.1, plus the DIAN validation outcome/UUID (CUFE/CUDE). 
+DIAN
+
+Business rule: only issue invoice on paid events; for failed payments, no invoice (unless a different document is required by your tax advisor).
+
+6.3 Consumer Protection (E-commerce & Subscriptions)
+
+Consumer Statute (Law 1480/2011) & updates. Disclose clear pricing, recurring terms, cancellation conditions, contact channels, and provide purchase proof. Right of withdrawal generally allows a 5-business-day window for distance sales (subject to exceptions where service provision already started with consent). Keep your checkout disclosures explicit. 
+Función Pública
++1
+
+Recent update (2024/2025): Law 2439 of 2024 introduces additional protections for e-commerce—review applicability to your flows (e.g., clarity of information, dispute handling). Coordinate with counsel to align wording in ToS/checkout. 
+Holland & Knight
+
+6.4 Payment Card Security (PCI DSS)
+
+Target footprint: design for SAQ A by using fully hosted payment pages/redirect where all payment form elements come directly from the PCI-compliant PSP. If your site injects scripts or otherwise affects the payment page, you may fall into SAQ A-EP with broader control requirements. 
+PCI Security Standards Council
++2
+PCI Security Standards Council
++2
+
+Do not store card data; keep only PSP tokens/IDs and receipts.
+
+6.5 Recordkeeping / Retention
+
+Keep accounting books and supporting documents for at least 10 years (Commercial Code Art. 60). E-invoicing also entails retention under tax rules—coordinate periods with your tax advisor. 
+Función Pública
+
+Compliance note: This summary is informational; obtain legal advice for binding interpretations and applicability to your company’s specific tax/consumer obligations.
+
+7) Acceptance Criteria (per epic)
+A. Identity & Consent
+
+Users can register, log in, verify email, and edit profile fields (name, email, phone, ID type/number).
+
+A consent checkbox is required; the system stores consent evidence (policy version, timestamp, IP). Privacy Policy is publicly accessible. 
+Función Pública
+
+B. Payments (Tokenization & Recurring)
+
+Adding a payment method uses Wompi Payment Sources (or ePayco Subscriptions) with no PAN/CVV handled by your servers. Test cards work in sandbox. 
+docs.wompi.co
++1
+
+Creating/canceling/changing a subscription updates PSP + local DB; status is driven by webhooks with signature verification and idempotency.
+
+C. E-Invoicing
+
+On paid, the system generates a compliant sales e-invoice (XML UBL 2.1 per Annex 1.9) and stores PDF & XML for user download. 
+DIAN
+
+D. Operations & Auditing
+
+Admin panel lists users, subscriptions, invoices, and webhook event logs; changes are auditable (who/when/what).
+
+Monitoring alerts on webhook failures, high payment-failure rate, and API error spikes.
+
+8) Test Plan (high level)
+
+Unit tests: auth, profile validation, plan math, idempotent webhook handlers.
+
+Integration tests: PSP sandbox (tokenization, charge success/failure, retries), DIAN connector (staging), email notifications.
+
+E2E tests: happy paths (subscribe, rebill, cancel), edge cases (card expired, insufficient funds), admin actions.
+
+Security tests: rate-limit, CSRF, CORS, authZ bypass, basic SAST/DAST.
+
+Load tests: webhook bursts (billing day), 95th percentile within SLOs.
+
+9) Deliverables
+
+Architecture diagram (FE/BE/DB/PSP/DIAN).
+
+API contract for: /auth/*, /me, /billing/payment-source, /billing/subscriptions, /webhooks/{psp}, /invoices/{id}.
+
+Data model & migrations (PostgreSQL).
+
+Privacy Policy (Habeas Data) + ToS (subscriptions & withdrawal). 
+Función Pública
++1
+
+PSP integration guide (Wompi/ePayco) with retry matrix. 
+docs.wompi.co
++1
+
+DIAN e-invoicing integration checklist (Annex 1.9 / UBL 2.1). 
+DIAN
+
+Operational runbook (webhook recovery, invoice re-issue, refund handling).
+
+10) Quick Compliance Checklist (copy/paste)
+
+ Privacy Policy (Law 1581), consent capture & logs; ARCO request channel. 
+Función Pública
+
+ RNBD registration/updates if applicable. 
+rnbd.sic.gov.co
+
+ PSP hosted or tokenized integration (aim SAQ A). 
+PCI Security Standards Council
+
+ No PAN/CVV stored; only PSP tokens. 
+docs.wompi.co
+
+ DIAN e-invoice on successful payment (Annex 1.9, UBL 2.1). 
+DIAN
+
+ Subscription disclosures & withdrawal terms per Consumer Statute. 
+Secretaría del Senado
+
+ Records retained ≥ 10 years (Commercial Code Art. 60). 
+Función Pública
