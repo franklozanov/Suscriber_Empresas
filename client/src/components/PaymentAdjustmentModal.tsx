@@ -18,12 +18,12 @@ interface PaymentAdjustmentModalProps {
   onClose: () => void;
   subscription: {
     id: string;
-    serviceName: string;
-    totalAmount: number;
-    paidAmount: number;
+    totalAmount: string | number;
+    paidAmount: string | number;
     totalInstallments: number;
     paidInstallments: number;
   } | null;
+  serviceName?: string;
   onConfirm?: (data: {
     subscriptionId: string;
     paymentAmount: number;
@@ -34,16 +34,24 @@ export function PaymentAdjustmentModal({
   open, 
   onClose, 
   subscription, 
+  serviceName,
   onConfirm 
 }: PaymentAdjustmentModalProps) {
   const [paymentAmount, setPaymentAmount] = useState("");
 
   useEffect(() => {
     if (subscription && open) {
-      const remainingAmount = subscription.totalAmount - subscription.paidAmount;
+      const totalAmount = typeof subscription.totalAmount === 'string' ? parseFloat(subscription.totalAmount) : subscription.totalAmount;
+      const paidAmount = typeof subscription.paidAmount === 'string' ? parseFloat(subscription.paidAmount) : subscription.paidAmount;
+      const remainingAmount = totalAmount - paidAmount;
       const remainingInstallments = subscription.totalInstallments - subscription.paidInstallments;
-      const defaultPayment = remainingAmount / remainingInstallments;
-      setPaymentAmount(defaultPayment.toString());
+      
+      if (remainingInstallments > 0) {
+        const defaultPayment = remainingAmount / remainingInstallments;
+        setPaymentAmount(defaultPayment.toString());
+      } else {
+        setPaymentAmount(remainingAmount.toString());
+      }
     }
   }, [subscription, open]);
 
@@ -60,12 +68,14 @@ export function PaymentAdjustmentModal({
 
   if (!subscription) return null;
 
-  const remainingAmount = subscription.totalAmount - subscription.paidAmount;
+  const totalAmount = typeof subscription.totalAmount === 'string' ? parseFloat(subscription.totalAmount) : subscription.totalAmount;
+  const paidAmount = typeof subscription.paidAmount === 'string' ? parseFloat(subscription.paidAmount) : subscription.paidAmount;
+  const remainingAmount = totalAmount - paidAmount;
   const remainingInstallments = subscription.totalInstallments - subscription.paidInstallments;
-  const suggestedPayment = remainingAmount / remainingInstallments;
+  const suggestedPayment = remainingInstallments > 0 ? remainingAmount / remainingInstallments : remainingAmount;
   const enteredAmount = parseFloat(paymentAmount) || 0;
   const isOverpayment = enteredAmount > remainingAmount;
-  const isUnderpayment = enteredAmount < suggestedPayment && enteredAmount > 0;
+  const isUnderpayment = remainingInstallments > 0 && enteredAmount < suggestedPayment && enteredAmount > 0;
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('es-CO', {
@@ -81,7 +91,7 @@ export function PaymentAdjustmentModal({
         <DialogHeader>
           <DialogTitle>Ajustar Pago de Cuota</DialogTitle>
           <DialogDescription>
-            {subscription.serviceName}
+            {serviceName || "Suscripción"}
           </DialogDescription>
         </DialogHeader>
 

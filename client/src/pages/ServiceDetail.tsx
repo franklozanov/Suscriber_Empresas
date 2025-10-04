@@ -1,156 +1,114 @@
 import { useState } from "react";
 import { useRoute, Link } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { ArrowLeft, Calendar, CreditCard, CheckCircle2, Clock, Package, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PaymentAdjustmentModal } from "@/components/PaymentAdjustmentModal";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { Service, Subscription, ProcessPayment } from "@shared/schema";
 
-// Mock data - replace with actual data from API
-const mockServices = {
-  "1": {
-    id: "1",
-    code: "SRV001",
-    name: "Servicio Premium",
-    description: "Acceso completo a todas las funcionalidades premium con soporte prioritario",
-    startDate: "2024-01-15",
-    endDate: "2024-12-31",
-    includes: [
-      "Acceso a todas las funcionalidades premium",
-      "Soporte prioritario 24/7",
-      "Almacenamiento ilimitado",
-      "Reportes avanzados y analytics",
-      "API de integración",
-      "Capacitación personalizada",
-    ],
-  },
-  "2": {
-    id: "2",
-    code: "SRV002",
-    name: "Servicio Básico",
-    description: "Plan básico con funcionalidades esenciales para comenzar",
-    startDate: "2024-02-01",
-    endDate: "2024-11-30",
-    includes: [
-      "Acceso a funcionalidades básicas",
-      "Soporte por email",
-      "5 GB de almacenamiento",
-      "Reportes básicos",
-    ],
-  },
-  "3": {
-    id: "3",
-    code: "SRV003",
-    name: "Servicio Empresarial",
-    description: "Solución completa para empresas con múltiples usuarios y funciones avanzadas",
-    startDate: "2024-01-01",
-    endDate: "2025-01-01",
-    includes: [
-      "Todo lo incluido en Premium",
-      "Usuarios ilimitados",
-      "Gestión de equipos",
-      "SSO y autenticación avanzada",
-      "SLA garantizado 99.9%",
-      "Gestor de cuenta dedicado",
-    ],
-  },
-  "4": {
-    id: "4",
-    code: "SRV004",
-    name: "Consultoría Especializada",
-    description: "Asesoría personalizada con expertos en el área",
-    startDate: "2024-03-01",
-    endDate: "2024-09-01",
-    includes: [
-      "10 horas de consultoría mensual",
-      "Asesoría personalizada",
-      "Documentación especializada",
-      "Seguimiento y reportes",
-    ],
-  },
-};
-
-// Mock subscriptions - replace with actual data from API
-const mockSubscriptions = {
-  "1": [
-    {
-      id: "sub-1",
-      subscriptionCode: "SR0001",
-      serviceCode: "SRV001",
-      serviceName: "Servicio Premium",
-      totalAmount: 150000,
-      paidAmount: 130000,
-      totalInstallments: 12,
-      paidInstallments: 10,
-      nextPaymentDate: "2024-10-15",
-      frequency: "Mensual",
-      status: "active",
-    },
-    {
-      id: "sub-2",
-      subscriptionCode: "SR0002",
-      serviceCode: "SRV001",
-      serviceName: "Servicio Premium",
-      totalAmount: 180000,
-      paidAmount: 90000,
-      totalInstallments: 12,
-      paidInstallments: 6,
-      nextPaymentDate: "2024-10-20",
-      frequency: "Mensual",
-      status: "active",
-    },
-  ],
-  "2": [
-    {
-      id: "sub-3",
-      subscriptionCode: "SR0003",
-      serviceCode: "SRV002",
-      serviceName: "Servicio Básico",
-      totalAmount: 80000,
-      paidAmount: 60000,
-      totalInstallments: 8,
-      paidInstallments: 6,
-      nextPaymentDate: "2024-10-18",
-      frequency: "Quincenal",
-      status: "active",
-    },
-  ],
-};
+const TEMP_USER_ID = "temp-user-1";
 
 export default function ServiceDetail() {
   const [, params] = useRoute("/service/:id");
-  const serviceId = params?.id || "1";
+  const serviceId = params?.id || "";
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
-  const [selectedSubscription, setSelectedSubscription] = useState<typeof mockSubscriptions["1"][0] | null>(null);
-  
-  const service = mockServices[serviceId as keyof typeof mockServices];
-  const subscriptions = mockSubscriptions[serviceId as keyof typeof mockSubscriptions] || [];
+  const [selectedSubscription, setSelectedSubscription] = useState<Subscription | null>(null);
+  const { toast } = useToast();
 
-  const handlePayInstallment = (subscription: typeof mockSubscriptions["1"][0]) => {
+  // Fetch service details
+  const { data: service, isLoading: serviceLoading, error: serviceError } = useQuery<Service>({
+    queryKey: ["/api/services", serviceId],
+    queryFn: async () => {
+      const res = await fetch(`/api/services/${serviceId}`);
+      if (!res.ok) {
+        throw new Error(`Service not found: ${res.status}`);
+      }
+      return res.json();
+    },
+    enabled: !!serviceId,
+  });
+
+  // Fetch user subscriptions for this service
+  const { data: allSubscriptions = [], isLoading: subscriptionsLoading } = useQuery<Subscription[]>({
+    queryKey: ["/api/subscriptions/user", TEMP_USER_ID],
+    queryFn: async () => {
+      const res = await fetch(`/api/subscriptions/user/${TEMP_USER_ID}`);
+      if (!res.ok) {
+        throw new Error(`Failed to fetch subscriptions: ${res.status}`);
+      }
+      return res.json();
+    },
+  });
+
+  // Filter subscriptions for current service
+  const subscriptions = allSubscriptions.filter(sub => sub.serviceId === serviceId);
+
+  // Process payment mutation
+  const processPaymentMutation = useMutation({
+    mutationFn: async (paymentData: ProcessPayment) => {
+      await apiRequest("POST", "/api/payments", paymentData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/user", TEMP_USER_ID] });
+      toast({
+        title: "Pago procesado",
+        description: "El pago se ha registrado exitosamente",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al procesar pago",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handlePayInstallment = (subscription: Subscription) => {
     setSelectedSubscription(subscription);
     setPaymentModalOpen(true);
   };
 
-  const handlePayFull = (subscription: typeof mockSubscriptions["1"][0]) => {
-    console.log("Pay full amount for subscription:", subscription.id);
-    // Aquí se procesaría el pago completo
+  const handlePayFull = (subscription: Subscription) => {
+    const remainingAmount = parseFloat(subscription.totalAmount) - parseFloat(subscription.paidAmount);
+    processPaymentMutation.mutate({
+      subscriptionId: subscription.id,
+      amount: remainingAmount.toString(),
+    });
   };
 
   const handleConfirmPayment = (data: { subscriptionId: string; paymentAmount: number }) => {
-    console.log("Payment confirmed:", data);
-    // Aquí se procesaría el pago ajustado
+    processPaymentMutation.mutate({
+      subscriptionId: data.subscriptionId,
+      amount: data.paymentAmount.toString(),
+    });
   };
 
-  if (!service) {
+  if (serviceLoading || subscriptionsLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-muted-foreground">Cargando...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (serviceError || !service) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
           <h2 className="text-2xl font-bold mb-2">Servicio no encontrado</h2>
+          <p className="text-muted-foreground mb-4">
+            {serviceError ? serviceError.message : "El servicio solicitado no existe"}
+          </p>
           <Link href="/products">
-            <a>
-              <Button variant="outline">Volver a Servicios</Button>
-            </a>
+            <Button variant="outline">Volver a Servicios</Button>
           </Link>
         </div>
       </div>
@@ -191,7 +149,7 @@ export default function ServiceDetail() {
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                   <span className="text-muted-foreground">Inicio:</span>
                   <span className="font-medium" data-testid="text-start-date">
-                    {new Date(service.startDate).toLocaleDateString('es-CO', {
+                    {new Date(service.startDate!).toLocaleDateString('es-CO', {
                       day: '2-digit',
                       month: 'short',
                       year: 'numeric',
@@ -202,7 +160,7 @@ export default function ServiceDetail() {
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                   <span className="text-muted-foreground">Finalización:</span>
                   <span className="font-medium" data-testid="text-end-date">
-                    {new Date(service.endDate).toLocaleDateString('es-CO', {
+                    {new Date(service.endDate!).toLocaleDateString('es-CO', {
                       day: '2-digit',
                       month: 'short',
                       year: 'numeric',
@@ -239,8 +197,10 @@ export default function ServiceDetail() {
 
         <div className="space-y-6">
           {subscriptions.map((subscription, index) => {
-            const progressPercentage = (subscription.paidAmount / subscription.totalAmount) * 100;
-            const remainingAmount = subscription.totalAmount - subscription.paidAmount;
+            const paidAmount = parseFloat(subscription.paidAmount);
+            const totalAmount = parseFloat(subscription.totalAmount);
+            const progressPercentage = (paidAmount / totalAmount) * 100;
+            const remainingAmount = totalAmount - paidAmount;
             const remainingInstallments = subscription.totalInstallments - subscription.paidInstallments;
 
             return (
@@ -273,7 +233,7 @@ export default function ServiceDetail() {
                         <span className="text-sm">Saldo</span>
                       </div>
                       <p className="text-xl font-bold" data-testid={`balance-${subscription.id}`}>
-                        {formatCurrency(subscription.paidAmount)} / {formatCurrency(subscription.totalAmount)}
+                        {formatCurrency(paidAmount)} / {formatCurrency(totalAmount)}
                       </p>
                       <Progress value={progressPercentage} className="h-2" />
                       <p className="text-xs text-muted-foreground">
@@ -388,6 +348,7 @@ export default function ServiceDetail() {
         open={paymentModalOpen}
         onClose={() => setPaymentModalOpen(false)}
         subscription={selectedSubscription}
+        serviceName={service.name}
         onConfirm={handleConfirmPayment}
       />
     </div>
