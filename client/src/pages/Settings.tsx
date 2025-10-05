@@ -2,9 +2,53 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { Bell, Mail, MessageSquare, Globe } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Bell, Mail, MessageSquare, Globe, Shield } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useState, useEffect } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useMutation } from "@tanstack/react-query";
 
 export default function Settings() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [inactivityTimeout, setInactivityTimeout] = useState<string>(
+    user?.inactivityTimeout?.toString() || "30"
+  );
+
+  useEffect(() => {
+    if (user?.inactivityTimeout !== undefined) {
+      setInactivityTimeout(user.inactivityTimeout?.toString() || "30");
+    }
+  }, [user?.inactivityTimeout]);
+
+  const updateTimeoutMutation = useMutation({
+    mutationFn: async (timeout: number) => {
+      return await apiRequest("PATCH", "/api/auth/inactivity-timeout", {
+        inactivityTimeout: timeout,
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Configuración actualizada",
+        description: "El tiempo de cierre automático ha sido actualizado",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo actualizar la configuración",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleTimeoutChange = (value: string) => {
+    setInactivityTimeout(value);
+    updateTimeoutMutation.mutate(parseInt(value));
+  };
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-4xl mx-auto px-4 py-8">
@@ -88,6 +132,46 @@ export default function Settings() {
                   </p>
                 </div>
                 <Switch id="newsletters" data-testid="switch-newsletters" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Shield className="h-5 w-5" />
+                Seguridad
+              </CardTitle>
+              <CardDescription>
+                Configura las opciones de seguridad de tu cuenta
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5 flex-1">
+                  <Label htmlFor="inactivity-timeout">Cierre automático por inactividad</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Cierra la sesión automáticamente después de un período de inactividad
+                  </p>
+                </div>
+                <Select 
+                  value={inactivityTimeout} 
+                  onValueChange={handleTimeoutChange}
+                  disabled={updateTimeoutMutation.isPending}
+                >
+                  <SelectTrigger className="w-[180px]" data-testid="select-inactivity-timeout">
+                    <SelectValue placeholder="Seleccionar" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">Desactivado</SelectItem>
+                    <SelectItem value="5">5 minutos</SelectItem>
+                    <SelectItem value="15">15 minutos</SelectItem>
+                    <SelectItem value="30">30 minutos</SelectItem>
+                    <SelectItem value="60">1 hora</SelectItem>
+                    <SelectItem value="120">2 horas</SelectItem>
+                    <SelectItem value="240">4 horas</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </CardContent>
           </Card>
