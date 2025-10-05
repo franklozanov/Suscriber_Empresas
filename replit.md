@@ -30,7 +30,21 @@ The UI features a collapsible sidebar navigation. Service detail pages display a
 
 ## Technical Implementations
 
-The platform includes a complete payment processing flow with installment payments, full balance payment options, and automatic recalculation of payment dates. Subscription creation features auto-generated codes, frequency handling (Mensual, Semanal, Quincenal), and initial payment selection. Registration forms support Colombian identity document types and consent preferences. Resend is configured for email delivery, with development mode restrictions.
+The platform includes a complete payment processing flow with installment payments, full balance payment options, and automatic recalculation of payment dates. Subscription creation features auto-generated codes, frequency handling (Mensual, Semanal, Quincenal), and initial payment selection with corrected installment logic where the initial payment is mandatory and counts as the first installment. Registration forms support Colombian identity document types and consent preferences. Resend is configured for email delivery, with development mode restrictions.
+
+### Payment Checkout System
+*   **Dedicated Payment Page:** `/payment/:subscriptionId` route for processing individual installment payments
+*   **Payment Method Management:**
+    *   User can save payment methods (card information: last 4 digits, expiry)
+    *   Supports multiple saved payment methods with default selection
+    *   API endpoints: GET/POST/DELETE `/api/payment-methods`, PATCH `/api/payment-methods/:id/default`
+*   **Enhanced Payment Simulation:**
+    *   Multi-stage processing: validation → funds verification → processing
+    *   10% randomized error simulation (card declined, insufficient funds, security rejection)
+    *   Visual feedback with processing states and error handling
+    *   Retry mechanism for failed payments
+*   **CardPaymentForm Component:** Reusable form with validation for card number, expiry, CVV, and card holder name
+*   **Installment Logic:** Initial payment recommended as (total/installments), remaining balance divided by (installments - 1)
 
 # External Dependencies
 
