@@ -135,15 +135,21 @@ export async function authenticateUser(
   next: NextFunction
 ) {
   try {
-    const authHeader = req.headers.authorization;
+    let token = req.cookies?.auth_token;
     
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (!token) {
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith('Bearer ')) {
+        token = authHeader.substring(7);
+      }
+    }
+    
+    if (!token) {
       return res.status(401).json({ 
         error: 'No se proporcionó token de autenticación' 
       });
     }
 
-    const token = authHeader.substring(7);
     const payload = verifyToken(token);
 
     const user = await storage.getUser(payload.userId);
@@ -223,14 +229,20 @@ export async function optionalAuth(
   res: Response,
   next: NextFunction
 ) {
-  const authHeader = req.headers.authorization;
+  let token = req.cookies?.auth_token;
   
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  if (!token) {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    }
+  }
+  
+  if (!token) {
     return next();
   }
 
   try {
-    const token = authHeader.substring(7);
     const payload = verifyToken(token);
 
     const user = await storage.getUser(payload.userId);

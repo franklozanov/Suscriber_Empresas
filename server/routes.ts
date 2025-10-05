@@ -60,6 +60,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: user.role,
       });
 
+      res.cookie('auth_token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+
       const verificationUrl = `${process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}` : 'http://localhost:5000'}/verify-email?token=${verificationToken}`;
 
       res.status(201).json({
@@ -76,7 +83,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           whatsappConsent: user.whatsappConsent,
           emailConsent: user.emailConsent,
         },
-        token,
         verificationUrl,
       });
     } catch (error: any) {
@@ -105,6 +111,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: user.role,
       });
 
+      res.cookie('auth_token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+
       res.json({
         message: "Inicio de sesión exitoso",
         user: {
@@ -119,7 +132,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           whatsappConsent: user.whatsappConsent,
           emailConsent: user.emailConsent,
         },
-        token,
       });
     } catch (error: any) {
       console.error("Login error:", error);
@@ -198,6 +210,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/auth/logout", (req, res) => {
+    res.clearCookie('auth_token');
+    res.json({ message: "Sesión cerrada exitosamente" });
+  });
+
   app.post("/api/auth/resend-verification", authenticateUser, async (req: AuthRequest, res) => {
     try {
       if (!req.user) {
@@ -239,28 +256,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Resend verification error:", error);
       res.status(500).json({ error: error.message || "Error al reenviar verificación" });
-    }
-  });
-
-  app.get("/api/auth/me", authenticateUser, async (req: AuthRequest, res) => {
-    try {
-      if (!req.user) {
-        return res.status(401).json({ error: "Usuario no autenticado" });
-      }
-
-      res.json({
-        user: {
-          id: req.user.id,
-          email: req.user.email,
-          role: req.user.role,
-          emailVerified: req.user.emailVerified,
-          roles: req.user.roles,
-          permissions: req.user.permissions,
-        }
-      });
-    } catch (error: any) {
-      console.error("Get user error:", error);
-      res.status(500).json({ error: error.message || "Error al obtener usuario" });
     }
   });
 
