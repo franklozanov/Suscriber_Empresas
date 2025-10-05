@@ -20,6 +20,7 @@ import Register from "@/pages/Register";
 import VerifyEmail from "@/pages/VerifyEmail";
 import EmployeeLogin from "@/pages/EmployeeLogin";
 import AdminDashboard from "@/pages/AdminDashboard";
+import SystemConfigPage from "@/pages/admin/SystemConfigPage";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 
@@ -136,6 +137,8 @@ const ProtectedSettings = (): JSX.Element => <CustomerProtectedRoute component={
 const ProtectedPaymentMethods = (): JSX.Element => <CustomerProtectedRoute component={PaymentMethods} />;
 // @ts-ignore
 const ProtectedAdminDashboard = (): JSX.Element => <EmployeeProtectedRoute component={AdminDashboard} />;
+// @ts-ignore
+const ProtectedSystemConfig = (): JSX.Element => <EmployeeProtectedRoute component={SystemConfigPage} />;
 
 function Router() {
   return (
@@ -152,6 +155,7 @@ function Router() {
       <Route path="/settings" component={ProtectedSettings} />
       <Route path="/payment-methods" component={ProtectedPaymentMethods} />
       <Route path="/admin/dashboard" component={ProtectedAdminDashboard} />
+      <Route path="/admin/system-config" component={ProtectedSystemConfig} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, numeric } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, boolean, numeric, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -70,7 +70,7 @@ export const subscriptions = pgTable("subscriptions", {
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   serviceId: varchar("service_id").notNull().references(() => services.id, { onDelete: "restrict" }),
   subscriptionCode: text("subscription_code").notNull().unique(),
-  consecutive: text("consecutive").unique(),
+  consecutive: text("consecutive").notNull(),
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
   paidAmount: numeric("paid_amount", { precision: 12, scale: 2 }).notNull().default("0"),
   totalInstallments: integer("total_installments").notNull(),
@@ -79,7 +79,9 @@ export const subscriptions = pgTable("subscriptions", {
   frequency: text("frequency").notNull(),
   status: text("status").notNull().default("active"),
   createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
-});
+}, (table) => ({
+  userConsecutiveIdx: uniqueIndex("user_consecutive_idx").on(table.userId, table.consecutive),
+}));
 
 export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({
   id: true,

@@ -20,7 +20,8 @@ import {
   Shield, 
   FileText,
   LogOut,
-  ShieldCheck
+  ShieldCheck,
+  Settings
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,11 @@ const adminMenuItems = [
     title: "Reportes",
     url: "/admin/reports",
     icon: FileText,
+  },
+  {
+    title: "Configuración",
+    url: "/admin/system-config",
+    icon: Settings,
   },
 ];
 
