@@ -141,8 +141,6 @@ export default function Products() {
                     name={service.name}
                     description={service.description}
                     price={parseFloat(service.price)}
-                    paymentFrequency={service.paymentFrequency}
-                    maxInstallments={service.maxInstallments}
                     isSubscribed={true}
                     startDate={service.startDate ? new Date(service.startDate).toISOString().split('T')[0] : ""}
                     endDate={service.endDate ? new Date(service.endDate).toISOString().split('T')[0] : ""}
@@ -171,8 +169,6 @@ export default function Products() {
                 name={service.name}
                 description={service.description}
                 price={parseFloat(service.price)}
-                paymentFrequency={service.paymentFrequency}
-                maxInstallments={service.maxInstallments}
                 isSubscribed={false}
                 startDate=""
                 endDate=""
@@ -191,11 +187,9 @@ export default function Products() {
           id: selectedProduct.id,
           code: selectedProduct.code,
           name: selectedProduct.name,
-          description: selectedProduct.description,
           price: parseFloat(selectedProduct.price),
           paymentFrequency: selectedProduct.paymentFrequency,
           maxInstallments: selectedProduct.maxInstallments,
-          includes: selectedProduct.includes,
         } : null}
         onConfirm={handleConfirmSubscription}
       />
