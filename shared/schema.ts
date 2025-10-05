@@ -70,6 +70,7 @@ export const subscriptions = pgTable("subscriptions", {
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   serviceId: varchar("service_id").notNull().references(() => services.id, { onDelete: "restrict" }),
   subscriptionCode: text("subscription_code").notNull().unique(),
+  consecutive: text("consecutive").unique(),
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
   paidAmount: numeric("paid_amount", { precision: 12, scale: 2 }).notNull().default("0"),
   totalInstallments: integer("total_installments").notNull(),
@@ -337,3 +338,26 @@ export const insertZoneAdminPermissionSchema = createInsertSchema(zoneAdminPermi
 
 export type InsertZoneAdminPermission = z.infer<typeof insertZoneAdminPermissionSchema>;
 export type ZoneAdminPermission = typeof zoneAdminPermissions.$inferSelect;
+
+export const systemConfig = pgTable("system_config", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  key: text("key").notNull().unique(),
+  value: text("value").notNull(),
+  description: text("description"),
+  updatedAt: timestamp("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedBy: varchar("updated_by").references(() => users.id),
+});
+
+export const insertSystemConfigSchema = createInsertSchema(systemConfig).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export const updateSystemConfigSchema = createInsertSchema(systemConfig).pick({
+  value: true,
+  updatedBy: true,
+}).partial();
+
+export type InsertSystemConfig = z.infer<typeof insertSystemConfigSchema>;
+export type UpdateSystemConfig = z.infer<typeof updateSystemConfigSchema>;
+export type SystemConfig = typeof systemConfig.$inferSelect;

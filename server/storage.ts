@@ -5,6 +5,7 @@ import {
   payments,
   verificationTokens,
   sessions,
+  systemConfig,
   type User, 
   type InsertUser,
   type Service,
@@ -17,7 +18,10 @@ import {
   type VerificationToken,
   type InsertVerificationToken,
   type Session,
-  type InsertSession
+  type InsertSession,
+  type SystemConfig,
+  type InsertSystemConfig,
+  type UpdateSystemConfig
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -60,6 +64,12 @@ export interface IStorage {
   getPaymentsBySubscriptionId(subscriptionId: string): Promise<Payment[]>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   processPayment(subscriptionId: string, amount: string): Promise<{ payment: Payment; subscription: Subscription }>;
+  
+  // System config methods
+  getSystemConfig(key: string): Promise<SystemConfig | undefined>;
+  setSystemConfig(key: string, value: string, updatedBy?: string): Promise<SystemConfig>;
+  getAvailableConsecutives(): Promise<string[]>;
+  getAssignedConsecutives(): Promise<string[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -366,6 +376,64 @@ export class DatabaseStorage implements IStorage {
 
       return { payment, subscription: updatedSubscription };
     });
+  }
+
+  // System config methods
+  async getSystemConfig(key: string): Promise<SystemConfig | undefined> {
+    const [config] = await db
+      .select()
+      .from(systemConfig)
+      .where(eq(systemConfig.key, key));
+    return config || undefined;
+  }
+
+  async setSystemConfig(key: string, value: string, updatedBy?: string): Promise<SystemConfig> {
+    const existing = await this.getSystemConfig(key);
+    
+    if (existing) {
+      const [config] = await db
+        .update(systemConfig)
+        .set({ value, updatedBy, updatedAt: new Date() })
+        .where(eq(systemConfig.key, key))
+        .returning();
+      return config;
+    } else {
+      const [config] = await db
+        .insert(systemConfig)
+        .values({ key, value, updatedBy })
+        .returning();
+      return config;
+    }
+  }
+
+  async getAvailableConsecutives(): Promise<string[]> {
+    const config = await this.getSystemConfig('consecutiveDigits');
+    const digits = config ? parseInt(config.value) : 4;
+    
+    const assigned = await this.getAssignedConsecutives();
+    const assignedSet = new Set(assigned);
+    
+    const min = Math.pow(10, digits - 1);
+    const max = Math.pow(10, digits) - 1;
+    
+    const available: string[] = [];
+    for (let i = min; i <= max; i++) {
+      const consecutive = i.toString().padStart(digits, '0');
+      if (!assignedSet.has(consecutive)) {
+        available.push(consecutive);
+      }
+    }
+    
+    return available;
+  }
+
+  async getAssignedConsecutives(): Promise<string[]> {
+    const results = await db
+      .select({ consecutive: subscriptions.consecutive })
+      .from(subscriptions)
+      .where(sql`${subscriptions.consecutive} IS NOT NULL`);
+    
+    return results.map(r => r.consecutive!).filter(Boolean);
   }
 }
 

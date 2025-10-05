@@ -573,6 +573,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // System config routes - Admin only
+  app.get("/api/system-config/:key", async (req, res) => {
+    try {
+      const config = await storage.getSystemConfig(req.params.key);
+      if (!config) {
+        return res.status(404).json({ error: "Configuración no encontrada" });
+      }
+      res.json(config);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener configuración" });
+    }
+  });
+
+  app.patch("/api/system-config/:key", authenticateUser, requireAnyPermission(['system:config:update']), async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const { value } = req.body;
+      if (!value || typeof value !== 'string') {
+        return res.status(400).json({ error: "El valor es requerido" });
+      }
+
+      const config = await storage.setSystemConfig(req.params.key, value, req.user.id);
+      res.json(config);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al actualizar configuración" });
+    }
+  });
+
+  // Consecutives routes
+  app.get("/api/consecutives/available", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      const available = await storage.getAvailableConsecutives();
+      res.json(available);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener consecutivos disponibles" });
+    }
+  });
+
+  app.get("/api/consecutives/assigned", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      const assigned = await storage.getAssignedConsecutives();
+      res.json(assigned);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener consecutivos asignados" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
