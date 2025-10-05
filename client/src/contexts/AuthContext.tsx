@@ -25,6 +25,7 @@ interface User {
   emailVerified: boolean;
   whatsappConsent: boolean;
   emailConsent: boolean;
+  inactivityTimeout?: number;
   roles?: UserRole[];
   permissions?: UserPermission[];
 }
@@ -56,11 +57,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [lastActivity, setLastActivity] = useState<number>(Date.now());
   const { toast } = useToast();
 
   useEffect(() => {
     refreshUser();
   }, []);
+
+  useEffect(() => {
+    if (!user || !user.inactivityTimeout || user.inactivityTimeout === 0) {
+      return;
+    }
+
+    const handleActivity = () => {
+      setLastActivity(Date.now());
+    };
+
+    const events = ['mousedown', 'keydown', 'scroll', 'touchstart', 'click'];
+    events.forEach(event => {
+      document.addEventListener(event, handleActivity);
+    });
+
+    const checkInactivity = setInterval(() => {
+      const now = Date.now();
+      const inactiveTime = now - lastActivity;
+      const timeoutMs = (user.inactivityTimeout || 30) * 60 * 1000;
+
+      if (inactiveTime >= timeoutMs) {
+        toast({
+          title: 'Sesión cerrada por inactividad',
+          description: 'Tu sesión ha sido cerrada automáticamente por inactividad',
+          variant: 'destructive',
+        });
+        logout();
+      }
+    }, 10000);
+
+    return () => {
+      events.forEach(event => {
+        document.removeEventListener(event, handleActivity);
+      });
+      clearInterval(checkInactivity);
+    };
+  }, [user, lastActivity]);
 
   const refreshUser = async () => {
     try {

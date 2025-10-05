@@ -15,6 +15,7 @@ export const users = pgTable("users", {
   emailVerified: boolean("email_verified").notNull().default(false),
   whatsappConsent: boolean("whatsapp_consent").notNull().default(false),
   emailConsent: boolean("email_consent").notNull().default(false),
+  inactivityTimeout: integer("inactivity_timeout").default(30),
   createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 

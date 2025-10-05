@@ -200,6 +200,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           email: req.user.email,
           role: req.user.role,
           emailVerified: req.user.emailVerified,
+          inactivityTimeout: req.user.inactivityTimeout,
           roles: req.user.roles,
           permissions: req.user.permissions,
         }
@@ -211,8 +212,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/auth/logout", (req, res) => {
-    res.clearCookie('auth_token');
+    res.clearCookie('auth_token', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    });
     res.json({ message: "Sesión cerrada exitosamente" });
+  });
+
+  app.patch("/api/auth/inactivity-timeout", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const { inactivityTimeout } = req.body;
+      
+      if (typeof inactivityTimeout !== 'number' || inactivityTimeout < 0) {
+        return res.status(400).json({ error: "El tiempo de inactividad debe ser un número mayor o igual a 0" });
+      }
+
+      await storage.updateUser(req.user.id, { inactivityTimeout });
+
+      res.json({ 
+        message: "Configuración de inactividad actualizada",
+        inactivityTimeout 
+      });
+    } catch (error: any) {
+      console.error("Update inactivity timeout error:", error);
+      res.status(500).json({ error: error.message || "Error al actualizar configuración" });
+    }
   });
 
   app.post("/api/auth/resend-verification", authenticateUser, async (req: AuthRequest, res) => {

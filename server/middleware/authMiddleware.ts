@@ -31,6 +31,7 @@ export interface AuthRequest extends Request {
     email: string;
     role: string;
     emailVerified: boolean;
+    inactivityTimeout?: number | null;
     roles: UserRole[];
     permissions: UserPermission[];
   };
@@ -171,6 +172,7 @@ export async function authenticateUser(
       email: user.email,
       role: user.role,
       emailVerified: user.emailVerified,
+      inactivityTimeout: user.inactivityTimeout,
       roles: userRolesList,
       permissions: userPermissionsList,
     };
@@ -258,6 +260,7 @@ export async function optionalAuth(
         email: user.email,
         role: user.role,
         emailVerified: user.emailVerified,
+        inactivityTimeout: user.inactivityTimeout,
         roles: userRolesList,
         permissions: userPermissionsList,
       };
