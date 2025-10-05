@@ -4,6 +4,24 @@ This is a Colombian subscription billing platform web application that enables c
 
 ## Recent Changes (October 2024)
 
+**Security Enhancements - Employee Login & Token Storage (October 5, 2024):**
+- ✅ **Mandatory JWT Secret**: Server now requires JWT_SECRET environment variable (fails fast if not set)
+- ✅ **httpOnly Cookies**: Migrated from localStorage to httpOnly cookies for secure token storage
+  - Prevents XSS attacks from stealing authentication tokens
+  - Cookie settings: httpOnly=true, sameSite='lax', secure (in production), maxAge=7 days
+- ✅ **Backend Cookie Support**:
+  - Added cookie-parser middleware to Express
+  - Auth middleware reads tokens from cookies first, falls back to Authorization header
+  - POST /api/auth/login sets auth_token cookie and returns user data
+  - POST /api/auth/logout clears the auth_token cookie
+- ✅ **Frontend Cookie Integration**:
+  - AuthContext updated to use cookies (no localStorage for tokens)
+  - All fetch requests include `credentials: 'include'` to send cookies
+  - EmployeeLogin component uses AuthContext for secure authentication
+  - Query client configured with credentials for all authenticated requests
+- ✅ **E2E Tests Passed**: Employee login flow verified with cookie-based authentication
+- 🔒 **Security**: No localStorage usage, XSS-protected tokens, mandatory secret enforcement
+
 **RBAC System Implementation (October 5, 2024):**
 - ✅ **Database Schema**: Created 11 new tables for complete RBAC system
   - Core RBAC: roles, permissions, role_permissions, user_roles, zone_admin_permissions
