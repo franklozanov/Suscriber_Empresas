@@ -31,7 +31,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
-  logout: () => void;
+  logout: (redirectCallback?: () => void) => void;
   refreshUser: () => Promise<void>;
 }
 
@@ -158,7 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const logout = () => {
+  const logout = (redirectCallback?: () => void) => {
     setToken(null);
     setUser(null);
     localStorage.removeItem('auth_token');
@@ -168,6 +168,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       title: 'Sesión cerrada',
       description: 'Has cerrado sesión exitosamente',
     });
+
+    if (redirectCallback) {
+      redirectCallback();
+    }
   };
 
   return (

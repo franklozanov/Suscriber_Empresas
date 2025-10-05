@@ -38,7 +38,7 @@ export default function Login() {
 
     try {
       await login(data.email, data.password);
-      navigate('/');
+      navigate('/products');
     } catch (err: any) {
       setError(err.message || 'Error al iniciar sesión');
     } finally {

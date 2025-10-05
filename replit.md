@@ -17,6 +17,7 @@ This is a Colombian subscription billing platform web application that enables c
 - **Session Isolation**: Each user has completely private session and data
 - **Database Reset**: All tables recreated with new secure schema
 - **Seed Data**: Admin user (admin@example.com / Admin123!) and 2 sample services
+- **Logout Fix**: Fixed logout button in AppSidebar - now correctly clears session and redirects to login
 
 **Payment Processing System (October 4, 2024):**
 - Implemented complete payment processing flow with POST /api/payments endpoint

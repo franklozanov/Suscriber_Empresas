@@ -21,6 +21,7 @@ import {
   LogOut
 } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
+import { useAuth } from "@/contexts/AuthContext";
 
 const menuItems = [
   {
@@ -46,7 +47,12 @@ const menuItems = [
 ];
 
 export function AppSidebar() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+  const { logout } = useAuth();
+
+  const handleLogout = () => {
+    logout(() => setLocation('/login'));
+  };
 
   return (
     <Sidebar>
@@ -90,7 +96,7 @@ export function AppSidebar() {
         <div className="flex items-center justify-between gap-2">
           <button 
             className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-            onClick={() => console.log("Logout")}
+            onClick={handleLogout}
             data-testid="button-logout"
           >
             <LogOut className="h-4 w-4" />
