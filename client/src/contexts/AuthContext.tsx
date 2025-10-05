@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { useToast } from '@/hooks/use-toast';
 
 interface UserRole {
@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [lastActivity, setLastActivity] = useState<number>(Date.now());
+  const lastActivityRef = useRef<number>(Date.now());
   const { toast } = useToast();
 
   useEffect(() => {
@@ -69,8 +69,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    lastActivityRef.current = Date.now();
+
     const handleActivity = () => {
-      setLastActivity(Date.now());
+      lastActivityRef.current = Date.now();
     };
 
     const events = ['mousedown', 'keydown', 'scroll', 'touchstart', 'click'];
@@ -80,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const checkInactivity = setInterval(() => {
       const now = Date.now();
-      const inactiveTime = now - lastActivity;
+      const inactiveTime = now - lastActivityRef.current;
       const timeoutMs = (user.inactivityTimeout || 30) * 60 * 1000;
 
       if (inactiveTime >= timeoutMs) {
@@ -99,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       clearInterval(checkInactivity);
     };
-  }, [user, lastActivity]);
+  }, [user?.inactivityTimeout]);
 
   const refreshUser = async () => {
     try {
