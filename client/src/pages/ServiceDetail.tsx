@@ -235,7 +235,7 @@ export default function ServiceDetail() {
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 text-muted-foreground">
                         <CreditCard className="h-4 w-4" />
-                        <span className="text-sm">Saldo</span>
+                        <span className="text-sm">Valor pagado</span>
                       </div>
                       <p className="text-xl font-bold" data-testid={`balance-${subscription.id}`}>
                         {formatCurrency(paidAmount)} / {formatCurrency(totalAmount)}
