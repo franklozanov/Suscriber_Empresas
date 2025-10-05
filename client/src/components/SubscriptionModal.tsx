@@ -213,7 +213,7 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
             Cancelar
           </Button>
           <Button onClick={handleConfirm} data-testid="button-confirm-subscription">
-            Confirmar Suscripción
+            Pagar ahora
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -65,10 +65,8 @@ export default function Products() {
   }) => {
     if (!selectedProduct) return;
 
-    // Generate subscription code (SR + 4 digits)
-    const subscriptionCode = `SR${String(subscriptions.length + 1).padStart(4, '0')}`;
+    const subscriptionCode = `SR${data.consecutive}`;
     
-    // Calculate next payment date based on frequency
     const nextPaymentDate = new Date();
     const frequency = selectedProduct.paymentFrequency.toLowerCase();
     
