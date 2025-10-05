@@ -5,11 +5,16 @@ import { z } from "zod";
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
+  documentType: text("document_type").notNull(),
+  documentNumber: text("document_number").notNull().unique(),
+  fullName: text("full_name").notNull(),
+  phone: text("phone").notNull(),
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
   role: text("role").notNull().default("user"),
   emailVerified: boolean("email_verified").notNull().default(false),
+  whatsappConsent: boolean("whatsapp_consent").notNull().default(false),
+  emailConsent: boolean("email_consent").notNull().default(false),
   createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
 
@@ -18,8 +23,16 @@ export const insertUserSchema = createInsertSchema(users).omit({
   emailVerified: true,
   createdAt: true,
 }).extend({
+  documentType: z.enum(["CC", "CE", "NIT", "PA"], {
+    errorMap: () => ({ message: "Tipo de documento inválido" })
+  }),
+  documentNumber: z.string().min(5, "El número de documento debe tener al menos 5 caracteres"),
+  fullName: z.string().min(3, "El nombre completo debe tener al menos 3 caracteres"),
+  phone: z.string().min(10, "El teléfono debe tener al menos 10 dígitos"),
   email: z.string().email("Email inválido"),
   password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres"),
+  whatsappConsent: z.boolean(),
+  emailConsent: z.boolean(),
 });
 
 export const loginSchema = z.object({
