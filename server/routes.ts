@@ -1,9 +1,214 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertServiceSchema, insertSubscriptionSchema, updateSubscriptionSchema, processPaymentSchema } from "@shared/schema";
+import { insertServiceSchema, insertSubscriptionSchema, updateSubscriptionSchema, processPaymentSchema, insertUserSchema, loginSchema } from "@shared/schema";
+import { authenticateUser, generateToken, type AuthRequest } from "./middleware/authMiddleware";
+import bcrypt from "bcrypt";
+import { nanoid } from "nanoid";
+import { sendVerificationEmail, sendWelcomeEmail } from "./services/emailService";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Authentication routes
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const validatedData = insertUserSchema.parse(req.body);
+
+      const existingUser = await storage.getUserByEmail(validatedData.email);
+      if (existingUser) {
+        return res.status(400).json({ error: "El email ya está registrado" });
+      }
+
+      const existingUsername = await storage.getUserByUsername(validatedData.username);
+      if (existingUsername) {
+        return res.status(400).json({ error: "El nombre de usuario ya está en uso" });
+      }
+
+      const hashedPassword = await bcrypt.hash(validatedData.password, 10);
+
+      const user = await storage.createUser({
+        username: validatedData.username,
+        email: validatedData.email,
+        password: hashedPassword,
+        role: validatedData.role || "user",
+      });
+
+      const verificationToken = nanoid(32);
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + 24);
+
+      await storage.createVerificationToken({
+        userId: user.id,
+        token: verificationToken,
+        type: "email_verification",
+        expiresAt,
+      });
+
+      await sendVerificationEmail(user.email, verificationToken, user.username);
+
+      const token = generateToken({
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+      });
+
+      res.status(201).json({
+        message: "Usuario registrado exitosamente. Por favor verifica tu email.",
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          role: user.role,
+          emailVerified: user.emailVerified,
+        },
+        token,
+      });
+    } catch (error: any) {
+      console.error("Registration error:", error);
+      res.status(400).json({ error: error.message || "Error al registrar usuario" });
+    }
+  });
+
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const validatedData = loginSchema.parse(req.body);
+
+      const user = await storage.getUserByEmail(validatedData.email);
+      if (!user) {
+        return res.status(401).json({ error: "Credenciales inválidas" });
+      }
+
+      const isValidPassword = await bcrypt.compare(validatedData.password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ error: "Credenciales inválidas" });
+      }
+
+      const token = generateToken({
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+      });
+
+      res.json({
+        message: "Inicio de sesión exitoso",
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          role: user.role,
+          emailVerified: user.emailVerified,
+        },
+        token,
+      });
+    } catch (error: any) {
+      console.error("Login error:", error);
+      res.status(400).json({ error: error.message || "Error al iniciar sesión" });
+    }
+  });
+
+  app.post("/api/auth/verify-email", async (req, res) => {
+    try {
+      const { token } = req.body;
+
+      if (!token) {
+        return res.status(400).json({ error: "Token requerido" });
+      }
+
+      const verificationToken = await storage.getVerificationToken(token);
+
+      if (!verificationToken) {
+        return res.status(400).json({ error: "Token inválido" });
+      }
+
+      if (new Date() > new Date(verificationToken.expiresAt)) {
+        await storage.deleteVerificationToken(token);
+        return res.status(400).json({ error: "Token expirado" });
+      }
+
+      if (verificationToken.type !== "email_verification") {
+        return res.status(400).json({ error: "Token inválido" });
+      }
+
+      const user = await storage.getUser(verificationToken.userId);
+      if (!user) {
+        return res.status(404).json({ error: "Usuario no encontrado" });
+      }
+
+      if (user.emailVerified) {
+        await storage.deleteVerificationToken(token);
+        return res.status(400).json({ error: "El email ya está verificado" });
+      }
+
+      await storage.updateUser(user.id, { emailVerified: true });
+      await storage.deleteVerificationToken(token);
+
+      await sendWelcomeEmail(user.email, user.username);
+
+      res.json({ message: "Email verificado exitosamente" });
+    } catch (error: any) {
+      console.error("Email verification error:", error);
+      res.status(500).json({ error: error.message || "Error al verificar email" });
+    }
+  });
+
+  app.post("/api/auth/resend-verification", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const user = await storage.getUser(req.user.id);
+      if (!user) {
+        return res.status(404).json({ error: "Usuario no encontrado" });
+      }
+
+      if (user.emailVerified) {
+        return res.status(400).json({ error: "El email ya está verificado" });
+      }
+
+      const verificationToken = nanoid(32);
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + 24);
+
+      await storage.createVerificationToken({
+        userId: user.id,
+        token: verificationToken,
+        type: "email_verification",
+        expiresAt,
+      });
+
+      await sendVerificationEmail(user.email, verificationToken, user.username);
+
+      res.json({ message: "Email de verificación reenviado exitosamente" });
+    } catch (error: any) {
+      console.error("Resend verification error:", error);
+      res.status(500).json({ error: error.message || "Error al reenviar verificación" });
+    }
+  });
+
+  app.get("/api/auth/me", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const user = await storage.getUser(req.user.id);
+      if (!user) {
+        return res.status(404).json({ error: "Usuario no encontrado" });
+      }
+
+      res.json({
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        role: user.role,
+        emailVerified: user.emailVerified,
+      });
+    } catch (error: any) {
+      console.error("Get user error:", error);
+      res.status(500).json({ error: error.message || "Error al obtener usuario" });
+    }
+  });
+
   // Services routes
   app.get("/api/services", async (req, res) => {
     try {
