@@ -124,13 +124,27 @@ export default function PaymentCheckout() {
     setIsProcessing(true);
 
     if (saveCard && cardData.isValid && !selectedPaymentMethod) {
-      const lastFour = cardData.cardNumber.replace(/\D/g, '').slice(-4);
-      const [month, year] = cardData.expiryDate.split('/');
-      
-      toast({
-        title: "Tarjeta guardada",
-        description: `Tarjeta terminada en ${lastFour} guardada para futuros pagos`,
-      });
+      try {
+        const lastFour = cardData.cardNumber.replace(/\D/g, '').slice(-4);
+        const [month, year] = cardData.expiryDate.split('/');
+        
+        await apiRequest("POST", "/api/payment-methods", {
+          type: "card",
+          lastFour,
+          expiry: `${month}/${year}`,
+          tokenWompi: null,
+          isDefault: paymentMethods.length === 0,
+        });
+
+        queryClient.invalidateQueries({ queryKey: ["/api/payment-methods"] });
+        
+        toast({
+          title: "Tarjeta guardada",
+          description: `Tarjeta terminada en ${lastFour} guardada para futuros pagos`,
+        });
+      } catch (error) {
+        console.error("Error saving payment method:", error);
+      }
     }
 
     processPaymentMutation.mutate({

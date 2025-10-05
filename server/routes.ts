@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertServiceSchema, insertSubscriptionSchema, updateSubscriptionSchema, processPaymentSchema, insertUserSchema, loginSchema } from "@shared/schema";
+import { insertServiceSchema, insertSubscriptionSchema, updateSubscriptionSchema, processPaymentSchema, insertPaymentMethodSchema, insertUserSchema, loginSchema } from "@shared/schema";
 import { authenticateUser, generateToken, requireAnyPermission, type AuthRequest } from "./middleware/authMiddleware";
 import bcrypt from "bcrypt";
 import { nanoid } from "nanoid";
@@ -570,6 +570,87 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       const statusCode = error.message?.includes("not found") ? 404 : 400;
       res.status(statusCode).json({ error: error.message || "Invalid payment data" });
+    }
+  });
+
+  // Payment methods routes
+  app.get("/api/payment-methods", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const paymentMethods = await storage.getPaymentMethodsByUserId(req.user.id);
+      res.json(paymentMethods);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener métodos de pago" });
+    }
+  });
+
+  app.post("/api/payment-methods", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const validatedData = insertPaymentMethodSchema.parse({
+        ...req.body,
+        userId: req.user.id,
+      });
+
+      const paymentMethod = await storage.createPaymentMethod(validatedData);
+
+      if (validatedData.isDefault) {
+        await storage.setDefaultPaymentMethod(req.user.id, paymentMethod.id);
+      }
+
+      res.status(201).json(paymentMethod);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Error al crear método de pago" });
+    }
+  });
+
+  app.delete("/api/payment-methods/:id", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const paymentMethod = await storage.getPaymentMethodById(req.params.id);
+      if (!paymentMethod) {
+        return res.status(404).json({ error: "Método de pago no encontrado" });
+      }
+
+      if (paymentMethod.userId !== req.user.id && req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para eliminar este método de pago" });
+      }
+
+      await storage.deletePaymentMethod(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al eliminar método de pago" });
+    }
+  });
+
+  app.patch("/api/payment-methods/:id/default", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const paymentMethod = await storage.getPaymentMethodById(req.params.id);
+      if (!paymentMethod) {
+        return res.status(404).json({ error: "Método de pago no encontrado" });
+      }
+
+      if (paymentMethod.userId !== req.user.id && req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para modificar este método de pago" });
+      }
+
+      await storage.setDefaultPaymentMethod(req.user.id, req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al establecer método predeterminado" });
     }
   });
 

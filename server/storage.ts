@@ -3,6 +3,7 @@ import {
   services, 
   subscriptions, 
   payments,
+  paymentMethods,
   verificationTokens,
   sessions,
   systemConfig,
@@ -15,6 +16,8 @@ import {
   type UpdateSubscription,
   type Payment,
   type InsertPayment,
+  type PaymentMethod,
+  type InsertPaymentMethod,
   type VerificationToken,
   type InsertVerificationToken,
   type Session,
@@ -64,6 +67,13 @@ export interface IStorage {
   getPaymentsBySubscriptionId(subscriptionId: string): Promise<Payment[]>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   processPayment(subscriptionId: string, amount: string): Promise<{ payment: Payment; subscription: Subscription }>;
+  
+  // Payment method storage
+  getPaymentMethodsByUserId(userId: string): Promise<PaymentMethod[]>;
+  getPaymentMethodById(id: string): Promise<PaymentMethod | undefined>;
+  createPaymentMethod(paymentMethod: InsertPaymentMethod): Promise<PaymentMethod>;
+  deletePaymentMethod(id: string): Promise<void>;
+  setDefaultPaymentMethod(userId: string, paymentMethodId: string): Promise<void>;
   
   // System config methods
   getSystemConfig(key: string): Promise<SystemConfig | undefined>;
@@ -392,6 +402,49 @@ export class DatabaseStorage implements IStorage {
         .returning();
 
       return { payment, subscription: updatedSubscription };
+    });
+  }
+
+  // Payment method storage
+  async getPaymentMethodsByUserId(userId: string): Promise<PaymentMethod[]> {
+    return await db
+      .select()
+      .from(paymentMethods)
+      .where(eq(paymentMethods.userId, userId))
+      .orderBy(desc(paymentMethods.isDefault), desc(paymentMethods.createdAt));
+  }
+
+  async getPaymentMethodById(id: string): Promise<PaymentMethod | undefined> {
+    const [paymentMethod] = await db
+      .select()
+      .from(paymentMethods)
+      .where(eq(paymentMethods.id, id));
+    return paymentMethod || undefined;
+  }
+
+  async createPaymentMethod(insertPaymentMethod: InsertPaymentMethod): Promise<PaymentMethod> {
+    const [paymentMethod] = await db
+      .insert(paymentMethods)
+      .values(insertPaymentMethod)
+      .returning();
+    return paymentMethod;
+  }
+
+  async deletePaymentMethod(id: string): Promise<void> {
+    await db.delete(paymentMethods).where(eq(paymentMethods.id, id));
+  }
+
+  async setDefaultPaymentMethod(userId: string, paymentMethodId: string): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx
+        .update(paymentMethods)
+        .set({ isDefault: false })
+        .where(eq(paymentMethods.userId, userId));
+
+      await tx
+        .update(paymentMethods)
+        .set({ isDefault: true })
+        .where(eq(paymentMethods.id, paymentMethodId));
     });
   }
 
