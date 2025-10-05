@@ -19,9 +19,17 @@ import Register from "@/pages/Register";
 import VerifyEmail from "@/pages/VerifyEmail";
 import AdminDashboard from "@/pages/AdminDashboard";
 import { Loader2 } from "lucide-react";
+import { useEffect } from "react";
 
 function ProtectedRoute({ component: Component }: { component: () => JSX.Element }): JSX.Element {
   const { user, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && !user) {
+      setLocation('/login');
+    }
+  }, [user, isLoading, setLocation]);
 
   if (isLoading) {
     return (
@@ -32,11 +40,37 @@ function ProtectedRoute({ component: Component }: { component: () => JSX.Element
   }
 
   if (!user) {
-    return <Redirect to="/login" />;
+    return <></>;
   }
 
   return <Component />;
 }
+
+function RedirectToProducts(): JSX.Element {
+  const [, setLocation] = useLocation();
+  
+  useEffect(() => {
+    setLocation('/products');
+  }, [setLocation]);
+
+  return <></>;
+}
+
+// Wouter type inference issue with ProtectedRoute wrapper - all protected routes below
+// @ts-ignore
+const ProtectedDashboard = (): JSX.Element => <ProtectedRoute component={Dashboard} />;
+// @ts-ignore
+const ProtectedProducts = (): JSX.Element => <ProtectedRoute component={Products} />;
+// @ts-ignore
+const ProtectedServiceDetail = (): JSX.Element => <ProtectedRoute component={ServiceDetail} />;
+// @ts-ignore
+const ProtectedProfile = (): JSX.Element => <ProtectedRoute component={Profile} />;
+// @ts-ignore
+const ProtectedSettings = (): JSX.Element => <ProtectedRoute component={Settings} />;
+// @ts-ignore
+const ProtectedPaymentMethods = (): JSX.Element => <ProtectedRoute component={PaymentMethods} />;
+// @ts-ignore
+const ProtectedAdminDashboard = (): JSX.Element => <ProtectedRoute component={AdminDashboard} />;
 
 function Router() {
   return (
@@ -44,14 +78,14 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/verify-email" component={VerifyEmail} />
-      <Route path="/" component={() => <Redirect to="/products" />} />
-      <Route path="/dashboard" component={() => <ProtectedRoute component={Dashboard} />} />
-      <Route path="/products" component={() => <ProtectedRoute component={Products} />} />
-      <Route path="/service/:id" component={() => <ProtectedRoute component={ServiceDetail} />} />
-      <Route path="/profile" component={() => <ProtectedRoute component={Profile} />} />
-      <Route path="/settings" component={() => <ProtectedRoute component={Settings} />} />
-      <Route path="/payment-methods" component={() => <ProtectedRoute component={PaymentMethods} />} />
-      <Route path="/admin" component={() => <ProtectedRoute component={AdminDashboard} />} />
+      <Route path="/" component={RedirectToProducts} />
+      <Route path="/dashboard" component={ProtectedDashboard} />
+      <Route path="/products" component={ProtectedProducts} />
+      <Route path="/service/:id" component={ProtectedServiceDetail} />
+      <Route path="/profile" component={ProtectedProfile} />
+      <Route path="/settings" component={ProtectedSettings} />
+      <Route path="/payment-methods" component={ProtectedPaymentMethods} />
+      <Route path="/admin" component={ProtectedAdminDashboard} />
       <Route component={NotFound} />
     </Switch>
   );
