@@ -23,13 +23,24 @@ import AdminDashboard from "@/pages/AdminDashboard";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 
-function ProtectedRoute({ component: Component }: { component: () => JSX.Element }): JSX.Element {
+function CustomerProtectedRoute({ component: Component }: { component: () => JSX.Element }): JSX.Element {
   const { user, isLoading } = useAuth();
   const [, setLocation] = useLocation();
 
   useEffect(() => {
     if (!isLoading && !user) {
       setLocation('/login');
+      return;
+    }
+    
+    if (!isLoading && user) {
+      const hasEmployeeRole = user.roles?.some((role: any) => 
+        role.name === "super_admin" || role.name === "zone_admin"
+      );
+      
+      if (hasEmployeeRole) {
+        setLocation('/employee-login');
+      }
     }
   }, [user, isLoading, setLocation]);
 
@@ -42,6 +53,58 @@ function ProtectedRoute({ component: Component }: { component: () => JSX.Element
   }
 
   if (!user) {
+    return <></>;
+  }
+
+  const hasEmployeeRole = user.roles?.some((role: any) => 
+    role.name === "super_admin" || role.name === "zone_admin"
+  );
+  
+  if (hasEmployeeRole) {
+    return <></>;
+  }
+
+  return <Component />;
+}
+
+function EmployeeProtectedRoute({ component: Component }: { component: () => JSX.Element }): JSX.Element {
+  const { user, isLoading } = useAuth();
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && !user) {
+      setLocation('/employee-login');
+      return;
+    }
+    
+    if (!isLoading && user) {
+      const hasEmployeeRole = user.roles?.some((role: any) => 
+        role.name === "super_admin" || role.name === "zone_admin"
+      );
+      
+      if (!hasEmployeeRole) {
+        setLocation('/login');
+      }
+    }
+  }, [user, isLoading, setLocation]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <></>;
+  }
+
+  const hasEmployeeRole = user.roles?.some((role: any) => 
+    role.name === "super_admin" || role.name === "zone_admin"
+  );
+  
+  if (!hasEmployeeRole) {
     return <></>;
   }
 
@@ -60,19 +123,19 @@ function RedirectToProducts(): JSX.Element {
 
 // Wouter type inference issue with ProtectedRoute wrapper - all protected routes below
 // @ts-ignore
-const ProtectedDashboard = (): JSX.Element => <ProtectedRoute component={Dashboard} />;
+const ProtectedDashboard = (): JSX.Element => <CustomerProtectedRoute component={Dashboard} />;
 // @ts-ignore
-const ProtectedProducts = (): JSX.Element => <ProtectedRoute component={Products} />;
+const ProtectedProducts = (): JSX.Element => <CustomerProtectedRoute component={Products} />;
 // @ts-ignore
-const ProtectedServiceDetail = (): JSX.Element => <ProtectedRoute component={ServiceDetail} />;
+const ProtectedServiceDetail = (): JSX.Element => <CustomerProtectedRoute component={ServiceDetail} />;
 // @ts-ignore
-const ProtectedProfile = (): JSX.Element => <ProtectedRoute component={Profile} />;
+const ProtectedProfile = (): JSX.Element => <CustomerProtectedRoute component={Profile} />;
 // @ts-ignore
-const ProtectedSettings = (): JSX.Element => <ProtectedRoute component={Settings} />;
+const ProtectedSettings = (): JSX.Element => <CustomerProtectedRoute component={Settings} />;
 // @ts-ignore
-const ProtectedPaymentMethods = (): JSX.Element => <ProtectedRoute component={PaymentMethods} />;
+const ProtectedPaymentMethods = (): JSX.Element => <CustomerProtectedRoute component={PaymentMethods} />;
 // @ts-ignore
-const ProtectedAdminDashboard = (): JSX.Element => <ProtectedRoute component={AdminDashboard} />;
+const ProtectedAdminDashboard = (): JSX.Element => <EmployeeProtectedRoute component={AdminDashboard} />;
 
 function Router() {
   return (

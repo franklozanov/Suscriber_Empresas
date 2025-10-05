@@ -49,18 +49,19 @@ export default function EmployeeLogin() {
     setIsLoading(true);
     try {
       await login(data.email, data.password);
-
+      
       const userResponse = await fetch("/api/auth/me", {
         credentials: "include",
       });
+      
       if (userResponse.ok) {
         const userData = await userResponse.json();
-
+        
         const hasEmployeeRole = userData.user.roles?.some(
           (role: any) =>
             role.name === "super_admin" || role.name === "zone_admin",
         );
-
+        
         if (hasEmployeeRole) {
           toast({
             title: "Bienvenido",

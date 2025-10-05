@@ -102,8 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error(data.error || 'Error al iniciar sesión');
       }
 
-      setToken('authenticated');
-      setUser(data.user);
+      await refreshUser();
     } catch (error: any) {
       toast({
         title: 'Error',
