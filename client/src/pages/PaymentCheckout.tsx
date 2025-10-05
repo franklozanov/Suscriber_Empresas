@@ -175,6 +175,15 @@ export default function PaymentCheckout() {
     setLocation(`/service/${subscription.serviceId}`);
   };
 
+  const handleCancelPayment = () => {
+    toast({
+      title: "Pago cancelado",
+      description: "El pago no se completó. Puedes intentarlo nuevamente desde tus suscripciones.",
+      variant: "destructive",
+    });
+    setLocation("/products");
+  };
+
   const handleRetryPayment = () => {
     setPaymentError(null);
   };
@@ -210,7 +219,7 @@ export default function PaymentCheckout() {
                 <Button onClick={handleRetryPayment} className="flex-1" data-testid="button-retry-payment">
                   Reintentar
                 </Button>
-                <Button onClick={handleBackToService} variant="outline" className="flex-1" data-testid="button-cancel-payment">
+                <Button onClick={handleCancelPayment} variant="outline" className="flex-1" data-testid="button-cancel-payment">
                   Cancelar
                 </Button>
               </div>

@@ -92,15 +92,19 @@ export default function Products() {
     createSubscriptionMutation.mutate(newSubscription as InsertSubscription);
   };
 
-  // Get service IDs that have active subscriptions
+  // Get service IDs that have active or pending subscriptions
   const subscribedServiceIds = new Set(
     subscriptions
-      .filter(sub => sub.status === "active")
+      .filter(sub => sub.status === "active" || sub.status === "pending")
       .map(sub => sub.serviceId)
   );
 
   const subscribedServices = services.filter(s => subscribedServiceIds.has(s.id));
   const availableServices = services.filter(s => !subscribedServiceIds.has(s.id));
+  
+  // Separate active and pending subscriptions
+  const activeSubscriptions = subscriptions.filter(sub => sub.status === "active");
+  const pendingSubscriptions = subscriptions.filter(sub => sub.status === "pending");
 
   const isLoading = servicesLoading || subscriptionsLoading;
 
@@ -115,17 +119,52 @@ export default function Products() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-3 sm:px-4 py-6 sm:py-8">
-        {subscribedServices.length > 0 && (
+        {pendingSubscriptions.length > 0 && (
+          <div className="mb-8 sm:mb-10">
+            <div className="flex items-center gap-2 mb-4 sm:mb-6">
+              <h2 className="text-xl sm:text-2xl font-bold">Pendientes de Pago</h2>
+              <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-orange-500 text-white text-xs sm:text-sm font-medium">
+                {pendingSubscriptions.length}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
+              {pendingSubscriptions.map((subscription) => {
+                const service = services.find(s => s.id === subscription.serviceId);
+                if (!service) return null;
+                return (
+                  <ProductCard
+                    key={service.id}
+                    id={service.id}
+                    code={service.code}
+                    name={service.name}
+                    description={service.description}
+                    price={parseFloat(service.price)}
+                    isSubscribed={false}
+                    isPending={true}
+                    startDate={service.startDate ? new Date(service.startDate).toISOString().split('T')[0] : ""}
+                    endDate={service.endDate ? new Date(service.endDate).toISOString().split('T')[0] : ""}
+                    includes={service.includes}
+                    onSubscribe={() => setLocation(`/payment/${subscription.id}`)}
+                    subscribeButtonText="Completar pago"
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {activeSubscriptions.length > 0 && (
           <div className="mb-8 sm:mb-10">
             <div className="flex items-center gap-2 mb-4 sm:mb-6">
               <h2 className="text-xl sm:text-2xl font-bold">Mis Suscripciones Activas</h2>
               <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-primary text-primary-foreground text-xs sm:text-sm font-medium">
-                {subscribedServices.length}
+                {activeSubscriptions.length}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
-              {subscribedServices.map((service) => {
-                const subscription = subscriptions.find(sub => sub.serviceId === service.id && sub.status === "active");
+              {activeSubscriptions.map((subscription) => {
+                const service = services.find(s => s.id === subscription.serviceId);
+                if (!service) return null;
                 return (
                   <ProductCard
                     key={service.id}

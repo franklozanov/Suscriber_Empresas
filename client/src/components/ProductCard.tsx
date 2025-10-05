@@ -11,11 +11,13 @@ interface ProductCardProps {
   price: number;
   imageUrl?: string;
   isSubscribed?: boolean;
+  isPending?: boolean;
   startDate?: string;
   endDate?: string;
   includes?: string[];
   onSubscribe?: () => void;
   onViewDetails?: () => void;
+  subscribeButtonText?: string;
 }
 
 export function ProductCard({
@@ -26,11 +28,13 @@ export function ProductCard({
   price,
   imageUrl,
   isSubscribed = false,
+  isPending = false,
   startDate,
   endDate,
   includes = [],
   onSubscribe,
   onViewDetails,
+  subscribeButtonText = "Suscribirse",
 }: ProductCardProps) {
   return (
     <Card 
@@ -147,6 +151,22 @@ export function ProductCard({
               Ver Detalles
             </Button>
           </>
+        ) : isPending ? (
+          <>
+            <div className="w-full text-center py-1">
+              <Badge className="text-xs sm:text-sm bg-orange-500 text-white hover:bg-orange-600">
+                Pendiente de pago
+              </Badge>
+            </div>
+            <Button
+              size="sm"
+              className="w-full bg-orange-500 hover:bg-orange-600 text-white"
+              onClick={onSubscribe}
+              data-testid={`button-subscribe-product-${id}`}
+            >
+              {subscribeButtonText}
+            </Button>
+          </>
         ) : (
           <Button
             size="sm"
@@ -154,7 +174,7 @@ export function ProductCard({
             onClick={onSubscribe}
             data-testid={`button-subscribe-product-${id}`}
           >
-            Suscribirse
+            {subscribeButtonText}
           </Button>
         )}
       </CardFooter>
