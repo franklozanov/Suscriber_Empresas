@@ -300,10 +300,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Subscriptions routes
-  app.get("/api/subscriptions/user/:userId", async (req, res) => {
+  // Subscriptions routes - PROTECTED: Only return subscriptions for authenticated user
+  app.get("/api/subscriptions/my-subscriptions", authenticateUser, async (req: AuthRequest, res) => {
     try {
-      const subscriptions = await storage.getSubscriptionsByUserId(req.params.userId);
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+      
+      const subscriptions = await storage.getSubscriptionsByUserId(req.user.id);
       res.json(subscriptions);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch subscriptions" });
@@ -319,11 +323,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/subscriptions", async (req, res) => {
+  app.post("/api/subscriptions", authenticateUser, async (req: AuthRequest, res) => {
     try {
-      // Convert nextPaymentDate string to Date object if needed
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
       const bodyWithDate = {
         ...req.body,
+        userId: req.user.id,
         nextPaymentDate: req.body.nextPaymentDate ? new Date(req.body.nextPaymentDate) : undefined
       };
       
@@ -346,9 +354,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Payments routes
-  app.get("/api/payments/subscription/:subscriptionId", async (req, res) => {
+  // Payments routes - PROTECTED: Verify user owns the subscription
+  app.get("/api/payments/subscription/:subscriptionId", authenticateUser, async (req: AuthRequest, res) => {
     try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const subscription = await storage.getSubscriptionById(req.params.subscriptionId);
+      if (!subscription) {
+        return res.status(404).json({ error: "Suscripción no encontrada" });
+      }
+
+      if (subscription.userId !== req.user.id && req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para ver estos pagos" });
+      }
+
       const payments = await storage.getPaymentsBySubscriptionId(req.params.subscriptionId);
       res.json(payments);
     } catch (error) {
@@ -356,9 +377,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/payments", async (req, res) => {
+  app.post("/api/payments", authenticateUser, async (req: AuthRequest, res) => {
     try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
       const validatedData = processPaymentSchema.parse(req.body);
+      
+      const subscription = await storage.getSubscriptionById(validatedData.subscriptionId);
+      if (!subscription) {
+        return res.status(404).json({ error: "Suscripción no encontrada" });
+      }
+
+      if (subscription.userId !== req.user.id && req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar este pago" });
+      }
+
       const result = await storage.processPayment(validatedData.subscriptionId, validatedData.amount);
       res.status(201).json(result);
     } catch (error: any) {

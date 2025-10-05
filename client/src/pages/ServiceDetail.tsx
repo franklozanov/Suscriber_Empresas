@@ -12,8 +12,6 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Service, Subscription, ProcessPayment } from "@shared/schema";
 
-const TEMP_USER_ID = "temp-user-1";
-
 export default function ServiceDetail() {
   const [, params] = useRoute("/service/:id");
   const serviceId = params?.id || "";
@@ -37,14 +35,7 @@ export default function ServiceDetail() {
 
   // Fetch user subscriptions for this service
   const { data: allSubscriptions = [], isLoading: subscriptionsLoading } = useQuery<Subscription[]>({
-    queryKey: ["/api/subscriptions/user", TEMP_USER_ID],
-    queryFn: async () => {
-      const res = await fetch(`/api/subscriptions/user/${TEMP_USER_ID}`);
-      if (!res.ok) {
-        throw new Error(`Failed to fetch subscriptions: ${res.status}`);
-      }
-      return res.json();
-    },
+    queryKey: ["/api/subscriptions/my-subscriptions"],
   });
 
   // Filter subscriptions for current service
@@ -56,7 +47,7 @@ export default function ServiceDetail() {
       await apiRequest("POST", "/api/payments", paymentData);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/user", TEMP_USER_ID] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/my-subscriptions"] });
       toast({
         title: "Pago procesado",
         description: "El pago se ha registrado exitosamente",

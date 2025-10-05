@@ -20,7 +20,7 @@ import VerifyEmail from "@/pages/VerifyEmail";
 import AdminDashboard from "@/pages/AdminDashboard";
 import { Loader2 } from "lucide-react";
 
-function ProtectedRoute({ component: Component }: { component: () => JSX.Element }) {
+function ProtectedRoute({ component: Component }: { component: () => JSX.Element }): JSX.Element {
   const { user, isLoading } = useAuth();
 
   if (isLoading) {

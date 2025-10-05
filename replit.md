@@ -4,6 +4,20 @@ This is a Colombian subscription billing platform web application that enables c
 
 ## Recent Changes (October 2024)
 
+**CRITICAL SECURITY UPDATES (October 5, 2024):**
+- **Complete User Data Model Overhaul**: Replaced username-based auth with Colombian identity documents (CC, CE, NIT, PA)
+- **New User Fields**: documentType, documentNumber, fullName, phone, whatsappConsent, emailConsent
+- **Privacy & Security Enhancements**:
+  - All API routes now PROTECTED with authentication middleware
+  - User can ONLY see their own subscriptions, payments, and data
+  - Backend automatically uses req.user.id - prevents users from accessing other users' data
+  - Changed `/api/subscriptions/user/:userId` to `/api/subscriptions/my-subscriptions` (auth required)
+  - Payment routes verify subscription ownership before allowing operations
+  - No hardcoded user IDs in frontend - uses AuthContext user object
+- **Session Isolation**: Each user has completely private session and data
+- **Database Reset**: All tables recreated with new secure schema
+- **Seed Data**: Admin user (admin@example.com / Admin123!) and 2 sample services
+
 **Payment Processing System (October 4, 2024):**
 - Implemented complete payment processing flow with POST /api/payments endpoint
 - Connected ServiceDetail page to real APIs (GET /api/services/:id, GET /api/subscriptions/user/:userId)
@@ -24,7 +38,15 @@ This is a Colombian subscription billing platform web application that enables c
 - Next payment date calculated based on configured frequency
 - Temporary userId "temp-user-1" used until authentication is implemented
 
-## Recent Changes (October 2024)
+**Registration & Authentication System:**
+- Spanish registration form with Colombian identity document fields
+- Document types: CC (Cédula de Ciudadanía), CE (Cédula de Extranjería), NIT, PA (Pasaporte)
+- Required fields: documentType, documentNumber, fullName, phone, email, password
+- Optional communication preferences: whatsappConsent, emailConsent
+- Profile page dynamically shows authenticated user's real data
+- No test/mock data in production
+
+## Previous Changes (October 2024)
 
 **Navigation & Layout:**
 - Implemented collapsible sidebar navigation with all main sections (Servicios, Perfil, Medios de Pago, Configuración)

@@ -6,15 +6,14 @@ import { SubscriptionModal } from "@/components/SubscriptionModal";
 import type { Service, Subscription, InsertSubscription } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-
-// TODO: Replace with actual user ID from auth context when implemented
-const TEMP_USER_ID = "temp-user-1";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function Products() {
   const [, setLocation] = useLocation();
   const [selectedProduct, setSelectedProduct] = useState<Service | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   // Fetch all services
   const { data: services = [], isLoading: servicesLoading } = useQuery<Service[]>({
@@ -23,8 +22,7 @@ export default function Products() {
 
   // Fetch user subscriptions
   const { data: subscriptions = [], isLoading: subscriptionsLoading } = useQuery<Subscription[]>({
-    queryKey: ["/api/subscriptions/user", TEMP_USER_ID],
-    queryFn: () => fetch(`/api/subscriptions/user/${TEMP_USER_ID}`).then(res => res.json()),
+    queryKey: ["/api/subscriptions/my-subscriptions"],
   });
 
   // Create subscription mutation
@@ -34,7 +32,7 @@ export default function Products() {
       return await res.json() as Subscription;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/user", TEMP_USER_ID] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/my-subscriptions"] });
       toast({
         title: "Suscripción creada",
         description: "Tu suscripción ha sido creada exitosamente",
@@ -83,8 +81,7 @@ export default function Products() {
       nextPaymentDate.setDate(nextPaymentDate.getDate() + 1);
     }
 
-    const newSubscription: InsertSubscription = {
-      userId: TEMP_USER_ID,
+    const newSubscription: any = {
       serviceId: selectedProduct.id,
       subscriptionCode,
       totalAmount: selectedProduct.price,
@@ -96,7 +93,7 @@ export default function Products() {
       status: "active",
     };
 
-    createSubscriptionMutation.mutate(newSubscription);
+    createSubscriptionMutation.mutate(newSubscription as InsertSubscription);
   };
 
   // Get service IDs that have active subscriptions

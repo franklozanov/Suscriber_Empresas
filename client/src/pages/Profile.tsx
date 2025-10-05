@@ -1,9 +1,24 @@
-import { useState } from "react";
 import { ProfileForm } from "@/components/ProfileForm";
 import { SecuritySettings } from "@/components/SecuritySettings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from "@/contexts/AuthContext";
+import { Loader2 } from "lucide-react";
 
 export default function Profile() {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return null;
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-4xl mx-auto px-4 py-8">
@@ -27,11 +42,11 @@ export default function Profile() {
           <TabsContent value="personal">
             <ProfileForm
               initialData={{
-                fullName: "Juan Pérez García",
-                email: "juan.perez@example.com",
-                phone: "+57 300 123 4567",
-                documentType: "CC",
-                documentNumber: "1234567890",
+                fullName: user.fullName,
+                email: user.email,
+                phone: user.phone,
+                documentType: user.documentType,
+                documentNumber: user.documentNumber,
               }}
               onSubmit={(data) => console.log("Profile updated:", data)}
             />
