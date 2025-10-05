@@ -88,7 +88,7 @@ function Router() {
       <Route path="/profile" component={ProtectedProfile} />
       <Route path="/settings" component={ProtectedSettings} />
       <Route path="/payment-methods" component={ProtectedPaymentMethods} />
-      <Route path="/admin" component={ProtectedAdminDashboard} />
+      <Route path="/admin/dashboard" component={ProtectedAdminDashboard} />
       <Route component={NotFound} />
     </Switch>
   );

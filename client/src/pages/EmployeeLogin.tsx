@@ -5,8 +5,21 @@ import { z } from "zod";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -36,30 +49,33 @@ export default function EmployeeLogin() {
     setIsLoading(true);
     try {
       await login(data.email, data.password);
-      
-      const userResponse = await fetch("/api/auth/me", { credentials: "include" });
+
+      const userResponse = await fetch("/api/auth/me", {
+        credentials: "include",
+      });
       if (userResponse.ok) {
         const userData = await userResponse.json();
-        
-        const hasEmployeeRole = userData.user.roles?.some((role: any) => 
-          role.name === "super_admin" || role.name === "zone_admin"
+
+        const hasEmployeeRole = userData.user.roles?.some(
+          (role: any) =>
+            role.name === "super_admin" || role.name === "zone_admin",
         );
-        
+
         if (hasEmployeeRole) {
           toast({
             title: "Bienvenido",
             description: `Sesión iniciada como ${userData.user.email}`,
           });
-          setLocation("/admin");
+          setLocation("/admin/dashboard");
         } else {
           toast({
             title: "Acceso Denegado",
             description: "No tienes permisos de empleado",
             variant: "destructive",
           });
-          await fetch('/api/auth/logout', {
-            method: 'POST',
-            credentials: 'include',
+          await fetch("/api/auth/logout", {
+            method: "POST",
+            credentials: "include",
           });
         }
       }
@@ -83,9 +99,12 @@ export default function EmployeeLogin() {
               <ShieldCheck className="h-8 w-8 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-2xl font-bold">Portal de Empleados</CardTitle>
+          <CardTitle className="text-2xl font-bold">
+            Portal de Empleados
+          </CardTitle>
           <CardDescription>
-            Ingresa tus credenciales de empleado para acceder al sistema administrativo
+            Ingresa tus credenciales de empleado para acceder al sistema
+            administrativo
           </CardDescription>
         </CardHeader>
         <CardContent>
