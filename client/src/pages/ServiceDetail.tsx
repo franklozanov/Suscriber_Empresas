@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { ArrowLeft, Calendar, CreditCard, CheckCircle2, Clock, Package, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PaymentAdjustmentModal } from "@/components/PaymentAdjustmentModal";
+import { PaymentHistoryModal } from "@/components/PaymentHistoryModal";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Service, Subscription, ProcessPayment } from "@shared/schema";
@@ -17,6 +18,7 @@ export default function ServiceDetail() {
   const [, params] = useRoute("/service/:id");
   const serviceId = params?.id || "";
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [selectedSubscription, setSelectedSubscription] = useState<Subscription | null>(null);
   const { toast } = useToast();
 
@@ -86,6 +88,18 @@ export default function ServiceDetail() {
     processPaymentMutation.mutate({
       subscriptionId: data.subscriptionId,
       amount: data.paymentAmount.toString(),
+    });
+  };
+
+  const handleViewHistory = (subscription: Subscription) => {
+    setSelectedSubscription(subscription);
+    setHistoryModalOpen(true);
+  };
+
+  const handlePauseSubscription = (subscription: Subscription) => {
+    toast({
+      title: "Pausar suscripción",
+      description: "Esta funcionalidad estará disponible próximamente",
     });
   };
 
@@ -315,10 +329,20 @@ export default function ServiceDetail() {
                     >
                       Pagar Total ({formatCurrency(remainingAmount)})
                     </Button>
-                    <Button variant="outline" size="sm" data-testid={`button-view-history-${subscription.id}`}>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => handleViewHistory(subscription)}
+                      data-testid={`button-view-history-${subscription.id}`}
+                    >
                       Ver Historial
                     </Button>
-                    <Button variant="outline" size="sm" data-testid={`button-pause-${subscription.id}`}>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => handlePauseSubscription(subscription)}
+                      data-testid={`button-pause-${subscription.id}`}
+                    >
                       Pausar
                     </Button>
                   </div>
@@ -350,6 +374,13 @@ export default function ServiceDetail() {
         subscription={selectedSubscription}
         serviceName={service.name}
         onConfirm={handleConfirmPayment}
+      />
+
+      <PaymentHistoryModal
+        open={historyModalOpen}
+        onClose={() => setHistoryModalOpen(false)}
+        subscriptionId={selectedSubscription?.id || ""}
+        serviceName={service.name}
       />
     </div>
   );

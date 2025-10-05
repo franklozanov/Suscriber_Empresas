@@ -189,6 +189,50 @@ export class DatabaseStorage implements IStorage {
         throw new Error(`Payment amount (${paymentAmount}) exceeds remaining balance (${remainingBalance})`);
       }
 
+      // Get existing payments for this subscription to check current period
+      const existingPayments = await tx
+        .select()
+        .from(payments)
+        .where(eq(payments.subscriptionId, subscriptionId))
+        .orderBy(desc(payments.paymentDate));
+
+      // Calculate current period boundaries based on subscription start date and paid installments
+      // This ensures the period is consistent regardless of when nextPaymentDate was advanced
+      const subscriptionStart = new Date(subscription.createdAt);
+      const currentPeriodIndex = subscription.paidInstallments; // The period we're currently in
+      
+      // Helper function to advance date by frequency
+      const advanceDateByFrequency = (date: Date, periods: number): void => {
+        const freq = subscription.frequency.toLowerCase();
+        if (freq === "mensual" || freq === "monthly") {
+          date.setMonth(date.getMonth() + periods);
+        } else if (freq === "quincenal" || freq === "biweekly") {
+          date.setDate(date.getDate() + (periods * 15));
+        } else if (freq === "semanal" || freq === "weekly") {
+          date.setDate(date.getDate() + (periods * 7));
+        } else if (freq === "diaria" || freq === "daily") {
+          date.setDate(date.getDate() + periods);
+        } else if (freq === "anual" || freq === "yearly") {
+          date.setFullYear(date.getFullYear() + periods);
+        } else {
+          throw new Error(`Unsupported payment frequency: ${subscription.frequency}`);
+        }
+      };
+      
+      // Calculate period start: createdAt + (paidInstallments * frequency)
+      const periodStart = new Date(subscriptionStart);
+      advanceDateByFrequency(periodStart, currentPeriodIndex);
+      
+      // Calculate period end: createdAt + ((paidInstallments + 1) * frequency)
+      const periodEnd = new Date(subscriptionStart);
+      advanceDateByFrequency(periodEnd, currentPeriodIndex + 1);
+
+      // Check if there's already a payment in the current period
+      const hasPaymentInCurrentPeriod = existingPayments.some(p => {
+        const paymentDate = new Date(p.paymentDate);
+        return paymentDate >= periodStart && paymentDate < periodEnd;
+      });
+
       // Create payment
       const [payment] = await tx
         .insert(payments)
@@ -199,48 +243,35 @@ export class DatabaseStorage implements IStorage {
         })
         .returning();
 
-      // Calculate new values using precise decimal arithmetic
-      // Round to 2 decimal places to avoid floating point precision issues
+      // Calculate new paid amount using precise decimal arithmetic
       const newPaidAmountNum = Math.min(
         Math.round((currentPaid + paymentAmount) * 100) / 100,
         Math.round(totalAmount * 100) / 100
       );
       const newPaidAmount = newPaidAmountNum.toString();
-      const newRemainingAmount = Math.max(
-        0,
-        Math.round((totalAmount - newPaidAmountNum) * 100) / 100
-      );
       
-      // Calculate installments based on cumulative installment values
-      // This handles uneven installment amounts correctly (e.g., 100/3 = 33.33+33.33+33.34)
-      const installmentValue = totalAmount / subscription.totalInstallments;
-      let newPaidInstallments = 0;
-      for (let i = 1; i <= subscription.totalInstallments; i++) {
-        const cumulativeThreshold = Math.round(installmentValue * i * 100) / 100;
-        if (newPaidAmountNum >= cumulativeThreshold) {
-          newPaidInstallments = i;
-        } else {
-          break;
-        }
-      }
-      const remainingInstallments = subscription.totalInstallments - newPaidInstallments;
-
-      // Only advance next payment date if a new installment was completed
-      const installmentCompleted = newPaidInstallments > subscription.paidInstallments;
-      let nextDate = new Date(subscription.nextPaymentDate);
-      
-      if (installmentCompleted) {
-        if (subscription.frequency.toLowerCase() === "mensual" || subscription.frequency.toLowerCase() === "monthly") {
-          nextDate.setMonth(nextDate.getMonth() + 1);
-        } else if (subscription.frequency.toLowerCase() === "quincenal") {
-          nextDate.setDate(nextDate.getDate() + 15);
-        } else if (subscription.frequency.toLowerCase() === "semanal" || subscription.frequency.toLowerCase() === "weekly") {
-          nextDate.setDate(nextDate.getDate() + 7);
-        }
-      }
-
       // Determine new status - completed when paid amount >= total amount
       const newStatus = newPaidAmountNum >= totalAmount ? "completed" : "active";
+      
+      // Calculate new paidInstallments
+      let newPaidInstallments = subscription.paidInstallments;
+      let nextDate = new Date(subscription.nextPaymentDate);
+      
+      if (newStatus === "completed") {
+        // If payment completes the subscription, set to totalInstallments
+        newPaidInstallments = subscription.totalInstallments;
+        // Set nextPaymentDate to current payment date as sentinel (indicates no future payments)
+        nextDate = new Date(payment.paymentDate);
+      } else if (!hasPaymentInCurrentPeriod && newPaidInstallments < subscription.totalInstallments) {
+        // Only increment if this is the first payment in the current period
+        newPaidInstallments = subscription.paidInstallments + 1;
+        
+        // Clamp to totalInstallments to prevent overflow
+        newPaidInstallments = Math.min(newPaidInstallments, subscription.totalInstallments);
+        
+        // Advance next payment date to next period
+        advanceDateByFrequency(nextDate, 1);
+      }
 
       // Update subscription
       const [updatedSubscription] = await tx
@@ -248,7 +279,7 @@ export class DatabaseStorage implements IStorage {
         .set({
           paidAmount: newPaidAmount,
           paidInstallments: newPaidInstallments,
-          nextPaymentDate: newStatus === "completed" ? subscription.nextPaymentDate : nextDate,
+          nextPaymentDate: nextDate,
           status: newStatus,
         })
         .where(eq(subscriptions.id, subscriptionId))
