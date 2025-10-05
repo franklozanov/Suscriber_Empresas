@@ -267,15 +267,127 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Admin routes
   app.get("/api/admin/stats", authenticateUser, requireAnyPermission(['reports:read', 'users:read']), async (req: AuthRequest, res) => {
     try {
-      const services = await storage.getAllServices();
+      const { db } = await import("./db");
+      const { users, services, subscriptions, payments } = await import("@shared/schema");
+      const { sql, gte, lte, and, desc, count, sum } = await import("drizzle-orm");
+
+      const allServices = await storage.getAllServices();
+      
+      const [usersCount] = await db.select({ count: count() }).from(users);
+      const [subscriptionsCount] = await db.select({ count: count() }).from(subscriptions);
+      
+      const now = new Date();
+      const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+      
+      const [monthlyRevenueResult] = await db
+        .select({ total: sum(payments.amount) })
+        .from(payments)
+        .where(
+          and(
+            gte(payments.paymentDate, firstDayOfMonth),
+            lte(payments.paymentDate, lastDayOfMonth)
+          )
+        );
+      
+      const recentSubscriptions = await db
+        .select({
+          id: subscriptions.id,
+          subscriptionCode: subscriptions.subscriptionCode,
+          userId: subscriptions.userId,
+          serviceId: subscriptions.serviceId,
+          totalAmount: subscriptions.totalAmount,
+          paidAmount: subscriptions.paidAmount,
+          status: subscriptions.status,
+          createdAt: subscriptions.createdAt,
+        })
+        .from(subscriptions)
+        .orderBy(desc(subscriptions.createdAt))
+        .limit(10);
+
+      const userIds = Array.from(new Set(recentSubscriptions.map(s => s.userId)));
+      const usersData = await db
+        .select({
+          id: users.id,
+          fullName: users.fullName,
+          email: users.email,
+        })
+        .from(users)
+        .where(sql`${users.id} = ANY(${userIds})`);
+      
+      const usersMap = new Map(usersData.map(u => [u.id, u]));
+
+      const servicesMap = new Map(allServices.map(s => [s.id, s]));
+
+      const recentActivity = recentSubscriptions.map(sub => ({
+        id: sub.id,
+        subscriptionCode: sub.subscriptionCode,
+        userName: usersMap.get(sub.userId)?.fullName || 'Usuario desconocido',
+        userEmail: usersMap.get(sub.userId)?.email || '',
+        serviceName: servicesMap.get(sub.serviceId)?.name || 'Servicio desconocido',
+        amount: sub.totalAmount,
+        paidAmount: sub.paidAmount,
+        status: sub.status,
+        createdAt: sub.createdAt,
+      }));
+
+      const today = new Date();
+      const next30Days = new Date();
+      next30Days.setDate(today.getDate() + 30);
+
+      const upcomingPaymentsSubs = await db
+        .select({
+          id: subscriptions.id,
+          subscriptionCode: subscriptions.subscriptionCode,
+          userId: subscriptions.userId,
+          serviceId: subscriptions.serviceId,
+          totalAmount: subscriptions.totalAmount,
+          paidAmount: subscriptions.paidAmount,
+          nextPaymentDate: subscriptions.nextPaymentDate,
+        })
+        .from(subscriptions)
+        .where(
+          and(
+            gte(subscriptions.nextPaymentDate, today),
+            lte(subscriptions.nextPaymentDate, next30Days),
+            sql`${subscriptions.status} = 'active'`
+          )
+        )
+        .orderBy(subscriptions.nextPaymentDate)
+        .limit(10);
+
+      const upcomingUserIds = Array.from(new Set(upcomingPaymentsSubs.map(s => s.userId)));
+      const upcomingUsersData = await db
+        .select({
+          id: users.id,
+          fullName: users.fullName,
+          email: users.email,
+        })
+        .from(users)
+        .where(sql`${users.id} = ANY(${upcomingUserIds})`);
+      
+      const upcomingUsersMap = new Map(upcomingUsersData.map(u => [u.id, u]));
+
+      const upcomingPayments = upcomingPaymentsSubs.map(sub => {
+        const remaining = parseFloat(sub.totalAmount) - parseFloat(sub.paidAmount);
+        return {
+          id: sub.id,
+          subscriptionCode: sub.subscriptionCode,
+          userName: upcomingUsersMap.get(sub.userId)?.fullName || 'Usuario desconocido',
+          userEmail: upcomingUsersMap.get(sub.userId)?.email || '',
+          serviceName: servicesMap.get(sub.serviceId)?.name || 'Servicio desconocido',
+          nextPaymentDate: sub.nextPaymentDate,
+          remainingAmount: remaining.toString(),
+        };
+      });
       
       res.json({
-        totalUsers: 0,
-        totalServices: services.length,
-        totalSubscriptions: 0,
-        monthlyRevenue: 0,
-        recentActivity: [],
-        upcomingPayments: []
+        totalUsers: usersCount.count,
+        totalServices: allServices.length,
+        totalSubscriptions: subscriptionsCount.count,
+        monthlyRevenue: monthlyRevenueResult?.total || "0",
+        recentActivity,
+        upcomingPayments
       });
     } catch (error: any) {
       console.error("Get admin stats error:", error);

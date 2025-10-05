@@ -1,12 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Package, CreditCard, TrendingUp } from "lucide-react";
+import { Users, Package, CreditCard, TrendingUp, Calendar } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 
 export default function AdminDashboardPage() {
   const { data: stats, isLoading } = useQuery<any>({
     queryKey: ["/api/admin/stats"],
   });
+
+  const formatCurrency = (value: string | number) => {
+    const numValue = typeof value === "string" ? parseFloat(value) : value;
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      minimumFractionDigits: 0,
+    }).format(numValue);
+  };
 
   const statCards = [
     {
@@ -35,7 +47,7 @@ export default function AdminDashboardPage() {
     },
     {
       title: "Ingresos del Mes",
-      value: `$${(stats?.monthlyRevenue || 0).toLocaleString()}`,
+      value: formatCurrency(stats?.monthlyRevenue || 0),
       description: "Pagos recibidos",
       icon: TrendingUp,
       color: "text-orange-600",
@@ -107,26 +119,44 @@ export default function AdminDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Actividad Reciente</CardTitle>
+            <CardTitle>Suscripciones Recientes</CardTitle>
             <CardDescription>
-              Últimas acciones en el sistema
+              Últimas suscripciones creadas en el sistema
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="space-y-3">
               {stats?.recentActivity?.length > 0 ? (
-                stats.recentActivity.map((activity: any, index: number) => (
-                  <div key={index} className="flex items-center gap-3 text-sm">
-                    <div className="h-2 w-2 rounded-full bg-primary" />
-                    <span className="flex-1">{activity.description}</span>
-                    <span className="text-muted-foreground text-xs">
-                      {activity.time}
-                    </span>
+                stats.recentActivity.map((activity: any) => (
+                  <div 
+                    key={activity.id} 
+                    className="flex items-start gap-3 p-3 rounded-lg border hover-elevate"
+                    data-testid={`row-recent-activity-${activity.id}`}
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-sm">{activity.userName}</p>
+                        <Badge variant={activity.status === 'active' ? 'default' : 'secondary'} className="text-xs">
+                          {activity.status === 'active' ? 'Activa' : activity.status}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {activity.serviceName} - {activity.subscriptionCode}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatCurrency(activity.paidAmount)} de {formatCurrency(activity.amount)} pagado
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xs text-muted-foreground">
+                        {format(new Date(activity.createdAt), "dd MMM yyyy", { locale: es })}
+                      </p>
+                    </div>
                   </div>
                 ))
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  No hay actividad reciente
+                  No hay suscripciones recientes
                 </p>
               )}
             </div>
@@ -137,31 +167,36 @@ export default function AdminDashboardPage() {
           <CardHeader>
             <CardTitle>Próximos Pagos</CardTitle>
             <CardDescription>
-              Pagos pendientes de suscripciones
+              Suscripciones con pagos programados
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="space-y-3">
               {stats?.upcomingPayments?.length > 0 ? (
-                stats.upcomingPayments.map((payment: any, index: number) => (
-                  <div key={index} className="flex items-center justify-between text-sm">
-                    <div>
-                      <p className="font-medium">{payment.customerName}</p>
+                stats.upcomingPayments.map((payment: any) => (
+                  <div 
+                    key={payment.id} 
+                    className="flex items-start gap-3 p-3 rounded-lg border hover-elevate"
+                    data-testid={`row-upcoming-payment-${payment.id}`}
+                  >
+                    <Calendar className="h-4 w-4 text-muted-foreground mt-0.5" />
+                    <div className="flex-1">
+                      <p className="font-medium text-sm">{payment.userName}</p>
                       <p className="text-xs text-muted-foreground">
-                        {payment.serviceName}
+                        {payment.serviceName} - {payment.subscriptionCode}
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="font-medium">${payment.amount.toLocaleString()}</p>
+                      <p className="font-medium text-sm">{formatCurrency(payment.remainingAmount)}</p>
                       <p className="text-xs text-muted-foreground">
-                        {payment.dueDate}
+                        {format(new Date(payment.nextPaymentDate), "dd MMM", { locale: es })}
                       </p>
                     </div>
                   </div>
                 ))
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  No hay pagos próximos
+                  No hay pagos próximos programados
                 </p>
               )}
             </div>
