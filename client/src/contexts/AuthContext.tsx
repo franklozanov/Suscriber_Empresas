@@ -104,11 +104,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setToken('authenticated');
       setUser(data.user);
-
-      toast({
-        title: '¡Bienvenido!',
-        description: data.message || 'Inicio de sesión exitoso',
-      });
     } catch (error: any) {
       toast({
         title: 'Error',
