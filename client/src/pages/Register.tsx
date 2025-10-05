@@ -224,14 +224,14 @@ export default function Register() {
         <CardFooter className="flex flex-col space-y-2">
           <div className="text-sm text-center text-muted-foreground">
             ¿Ya tienes una cuenta?{' '}
-            <Button
-              variant="link"
-              className="p-0 h-auto font-semibold"
+            <button
+              type="button"
+              className="font-semibold text-primary hover:underline"
               onClick={() => navigate('/login')}
               data-testid="link-login"
             >
               Inicia sesión aquí
-            </Button>
+            </button>
           </div>
         </CardFooter>
       </Card>

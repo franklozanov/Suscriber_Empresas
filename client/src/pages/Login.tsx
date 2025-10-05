@@ -133,14 +133,14 @@ export default function Login() {
         <CardFooter className="flex flex-col space-y-2">
           <div className="text-sm text-center text-muted-foreground">
             ¿No tienes una cuenta?{' '}
-            <Button
-              variant="link"
-              className="p-0 h-auto font-semibold"
+            <button
+              type="button"
+              className="font-semibold text-primary hover:underline"
               onClick={() => navigate('/register')}
               data-testid="link-register"
             >
               Regístrate aquí
-            </Button>
+            </button>
           </div>
         </CardFooter>
       </Card>
