@@ -46,10 +46,18 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
   const { toast } = useToast();
 
   useEffect(() => {
+    if (product && open) {
+      const recommendedInitial = product.price / product.maxInstallments;
+      setInitialPayment(recommendedInitial.toString());
+    }
+  }, [product, open]);
+
+  useEffect(() => {
     if (product) {
       const initial = parseFloat(initialPayment) || 0;
       const remaining = product.price - initial;
-      const perInstallment = remaining / product.maxInstallments;
+      const remainingInstallments = product.maxInstallments - 1;
+      const perInstallment = remainingInstallments > 0 ? remaining / remainingInstallments : remaining;
       setInstallmentAmount(perInstallment);
     }
   }, [initialPayment, product]);
@@ -65,8 +73,37 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
       });
       return;
     }
-    
+
     const initial = parseFloat(initialPayment) || 0;
+    const minInitialPayment = product.price / product.maxInstallments;
+
+    if (initial <= 0) {
+      toast({
+        title: "Pago inicial requerido",
+        description: "Debes ingresar un pago inicial válido",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (initial < minInitialPayment) {
+      toast({
+        title: "Pago inicial insuficiente",
+        description: `El pago inicial mínimo es ${minInitialPayment.toLocaleString('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 })}`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (initial > product.price) {
+      toast({
+        title: "Pago inicial excesivo",
+        description: `El pago inicial no puede ser mayor al precio total del producto (${product.price.toLocaleString('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 })})`,
+        variant: "destructive",
+      });
+      return;
+    }
+    
     onConfirm?.({
       productId: product.id,
       initialPayment: initial,
@@ -79,6 +116,7 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
   if (!product) return null;
 
   const remainingAmount = product.price - (parseFloat(initialPayment) || 0);
+  const remainingInstallments = product.maxInstallments - 1;
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -98,20 +136,21 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
 
           <div className="space-y-2">
             <Label htmlFor="initialPayment">
-              Pago Inicial (Opcional)
+              Pago Inicial (Obligatorio)
             </Label>
             <Input
               id="initialPayment"
               type="number"
               placeholder="0"
-              min="0"
+              min={product.price / product.maxInstallments}
               max={product.price}
               value={initialPayment}
               onChange={(e) => setInitialPayment(e.target.value)}
               data-testid="input-initial-payment"
+              required
             />
             <p className="text-xs text-muted-foreground">
-              Puede pagar el monto que desee inicialmente
+              Valor recomendado: {(product.price / product.maxInstallments).toLocaleString('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 })} (Total / {product.maxInstallments} cuotas). El pago inicial funciona como la primera cuota.
             </p>
           </div>
 
@@ -137,23 +176,35 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
 
           <div className="rounded-lg bg-muted p-4 space-y-2">
             <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Pago inicial:</span>
+              <span className="text-muted-foreground">
+                {remainingInstallments > 0 ? 'Pago inicial (1ª cuota):' : 'Pago total (pago único):'}
+              </span>
               <span className="font-medium" data-testid="text-initial-display">
                 ${(parseFloat(initialPayment) || 0).toLocaleString('es-CO')} COP
               </span>
             </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Saldo restante:</span>
-              <span className="font-medium" data-testid="text-remaining-display">
-                ${remainingAmount.toLocaleString('es-CO')} COP
-              </span>
-            </div>
-            <div className="flex justify-between text-sm border-t pt-2">
-              <span className="text-muted-foreground">Valor por cuota:</span>
-              <span className="font-bold text-lg" data-testid="text-installment-amount">
-                ${installmentAmount.toLocaleString('es-CO', { maximumFractionDigits: 0 })} COP
-              </span>
-            </div>
+            {remainingInstallments > 0 && (
+              <>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Saldo restante:</span>
+                  <span className="font-medium" data-testid="text-remaining-display">
+                    ${remainingAmount.toLocaleString('es-CO')} COP
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Cuotas restantes:</span>
+                  <span className="font-medium" data-testid="text-remaining-installments">
+                    {remainingInstallments} cuotas
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm border-t pt-2">
+                  <span className="text-muted-foreground">Valor por cuota restante:</span>
+                  <span className="font-bold text-lg" data-testid="text-installment-amount">
+                    ${installmentAmount.toLocaleString('es-CO', { maximumFractionDigits: 0 })} COP
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
