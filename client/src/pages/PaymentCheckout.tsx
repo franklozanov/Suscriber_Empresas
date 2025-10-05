@@ -28,7 +28,9 @@ export default function PaymentCheckout() {
   const [saveCard, setSaveCard] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [processingStep, setProcessingStep] = useState<string>("");
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
 
   const { data: subscription, isLoading: subscriptionLoading } = useQuery<Subscription>({
     queryKey: ["/api/subscriptions", subscriptionId],
@@ -56,7 +58,24 @@ export default function PaymentCheckout() {
 
   const processPaymentMutation = useMutation({
     mutationFn: async (data: { subscriptionId: string; amount: string }) => {
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      setProcessingStep("Validando método de pago...");
+      await new Promise(resolve => setTimeout(resolve, 800));
+      
+      setProcessingStep("Verificando fondos...");
+      await new Promise(resolve => setTimeout(resolve, 600));
+      
+      const shouldSimulateError = Math.random() < 0.1;
+      if (shouldSimulateError) {
+        const errors = [
+          "Tarjeta rechazada por el banco",
+          "Fondos insuficientes",
+          "Transacción rechazada por seguridad",
+        ];
+        throw new Error(errors[Math.floor(Math.random() * errors.length)]);
+      }
+      
+      setProcessingStep("Procesando pago...");
+      await new Promise(resolve => setTimeout(resolve, 600));
       
       await apiRequest("POST", "/api/payments", data);
     },
@@ -64,14 +83,13 @@ export default function PaymentCheckout() {
       queryClient.invalidateQueries({ queryKey: ["/api/subscriptions", subscriptionId] });
       queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/my-subscriptions"] });
       setPaymentSuccess(true);
+      setIsProcessing(false);
+      setProcessingStep("");
     },
     onError: (error: Error) => {
-      toast({
-        title: "Error al procesar pago",
-        description: error.message,
-        variant: "destructive",
-      });
+      setPaymentError(error.message);
       setIsProcessing(false);
+      setProcessingStep("");
     },
   });
 
@@ -156,6 +174,52 @@ export default function PaymentCheckout() {
   const handleBackToService = () => {
     setLocation(`/service/${subscription.serviceId}`);
   };
+
+  const handleRetryPayment = () => {
+    setPaymentError(null);
+  };
+
+  if (isProcessing) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Card className="max-w-md w-full">
+          <CardContent className="pt-6">
+            <div className="text-center space-y-4">
+              <Loader2 className="h-16 w-16 mx-auto animate-spin text-primary" />
+              <h2 className="text-2xl font-bold">Procesando pago</h2>
+              <p className="text-muted-foreground">{processingStep}</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (paymentError) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Card className="max-w-md w-full">
+          <CardContent className="pt-6">
+            <div className="text-center space-y-4">
+              <div className="mx-auto w-16 h-16 bg-red-100 dark:bg-red-900 rounded-full flex items-center justify-center">
+                <CreditCard className="h-8 w-8 text-red-600 dark:text-red-400" />
+              </div>
+              <h2 className="text-2xl font-bold">Error al procesar pago</h2>
+              <p className="text-muted-foreground">{paymentError}</p>
+              <div className="flex gap-2">
+                <Button onClick={handleRetryPayment} className="flex-1" data-testid="button-retry-payment">
+                  Reintentar
+                </Button>
+                <Button onClick={handleBackToService} variant="outline" className="flex-1" data-testid="button-cancel-payment">
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (paymentSuccess) {
     return (
