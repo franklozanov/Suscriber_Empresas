@@ -31,13 +31,9 @@ export default function Products() {
       const res = await apiRequest("POST", "/api/subscriptions", newSubscription);
       return await res.json() as Subscription;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/my-subscriptions"] });
-      toast({
-        title: "Suscripción creada",
-        description: "Tu suscripción ha sido creada exitosamente",
-      });
+    onSuccess: (subscription: Subscription) => {
       setModalOpen(false);
+      setLocation(`/payment/${subscription.id}`);
     },
     onError: (error: Error) => {
       toast({
@@ -85,12 +81,12 @@ export default function Products() {
       subscriptionCode,
       consecutive: data.consecutive,
       totalAmount: selectedProduct.price,
-      paidAmount: data.initialPayment.toString(),
+      paidAmount: "0",
       totalInstallments: data.installments,
-      paidInstallments: 1,
+      paidInstallments: 0,
       nextPaymentDate,
       frequency: selectedProduct.paymentFrequency,
-      status: "active",
+      status: "pending",
     };
 
     createSubscriptionMutation.mutate(newSubscription as InsertSubscription);
