@@ -48,14 +48,15 @@ export default function EmployeeLogin() {
       return response.json();
     },
     onSuccess: (data) => {
-      localStorage.setItem("token", data.token);
-      
-      toast({
-        title: "Bienvenido",
-        description: `Sesión iniciada como ${data.user.fullName}`,
-      });
-
       if (data.user.role === "super_admin" || data.user.role === "zone_admin") {
+        localStorage.setItem("auth_token", data.token);
+        localStorage.setItem("auth_user", JSON.stringify(data.user));
+        
+        toast({
+          title: "Bienvenido",
+          description: `Sesión iniciada como ${data.user.fullName}`,
+        });
+        
         setLocation("/admin/dashboard");
       } else {
         toast({
@@ -63,7 +64,6 @@ export default function EmployeeLogin() {
           description: "No tienes permisos de empleado",
           variant: "destructive",
         });
-        localStorage.removeItem("token");
       }
     },
     onError: (error: Error) => {
