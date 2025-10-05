@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertServiceSchema, insertSubscriptionSchema, updateSubscriptionSchema, processPaymentSchema, insertUserSchema, loginSchema } from "@shared/schema";
-import { authenticateUser, generateToken, type AuthRequest } from "./middleware/authMiddleware";
+import { authenticateUser, generateToken, requireAnyPermission, type AuthRequest } from "./middleware/authMiddleware";
 import bcrypt from "bcrypt";
 import { nanoid } from "nanoid";
 import { sendVerificationEmail, sendWelcomeEmail } from "./services/emailService";
@@ -248,26 +248,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Usuario no autenticado" });
       }
 
-      const user = await storage.getUser(req.user.id);
-      if (!user) {
-        return res.status(404).json({ error: "Usuario no encontrado" });
-      }
-
       res.json({
-        id: user.id,
-        documentType: user.documentType,
-        documentNumber: user.documentNumber,
-        fullName: user.fullName,
-        phone: user.phone,
-        email: user.email,
-        role: user.role,
-        emailVerified: user.emailVerified,
-        whatsappConsent: user.whatsappConsent,
-        emailConsent: user.emailConsent,
+        user: {
+          id: req.user.id,
+          email: req.user.email,
+          role: req.user.role,
+          emailVerified: req.user.emailVerified,
+          roles: req.user.roles,
+          permissions: req.user.permissions,
+        }
       });
     } catch (error: any) {
       console.error("Get user error:", error);
       res.status(500).json({ error: error.message || "Error al obtener usuario" });
+    }
+  });
+
+  // Admin routes
+  app.get("/api/admin/stats", authenticateUser, requireAnyPermission(['reports:read', 'users:read']), async (req: AuthRequest, res) => {
+    try {
+      const services = await storage.getAllServices();
+      
+      res.json({
+        totalUsers: 0,
+        totalServices: services.length,
+        totalSubscriptions: 0,
+        monthlyRevenue: 0,
+        recentActivity: [],
+        upcomingPayments: []
+      });
+    } catch (error: any) {
+      console.error("Get admin stats error:", error);
+      res.status(500).json({ error: error.message || "Error al obtener estadísticas" });
     }
   });
 

@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
+import { AdminLayout } from "@/components/AdminLayout";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
 import Products from "@/pages/Products";
@@ -17,6 +18,7 @@ import PaymentMethods from "@/pages/PaymentMethods";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import VerifyEmail from "@/pages/VerifyEmail";
+import EmployeeLogin from "@/pages/EmployeeLogin";
 import AdminDashboard from "@/pages/AdminDashboard";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
@@ -78,6 +80,7 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/verify-email" component={VerifyEmail} />
+      <Route path="/employee-login" component={EmployeeLogin} />
       <Route path="/" component={RedirectToProducts} />
       <Route path="/dashboard" component={ProtectedDashboard} />
       <Route path="/products" component={ProtectedProducts} />
@@ -93,11 +96,16 @@ function Router() {
 
 function AppLayout() {
   const [location] = useLocation();
-  const publicRoutes = ['/login', '/register', '/verify-email'];
+  const publicRoutes = ['/login', '/register', '/verify-email', '/employee-login'];
   const isPublicRoute = publicRoutes.includes(location);
+  const isAdminRoute = location.startsWith('/admin');
 
   if (isPublicRoute) {
     return <Router />;
+  }
+
+  if (isAdminRoute) {
+    return <AdminLayout />;
   }
 
   const style = {

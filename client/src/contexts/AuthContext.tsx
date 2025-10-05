@@ -1,6 +1,19 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { useToast } from '@/hooks/use-toast';
 
+interface UserRole {
+  id: string;
+  name: string;
+  description: string;
+}
+
+interface UserPermission {
+  id: string;
+  name: string;
+  resource: string;
+  action: string;
+}
+
 interface User {
   id: string;
   documentType: string;
@@ -12,6 +25,8 @@ interface User {
   emailVerified: boolean;
   whatsappConsent: boolean;
   emailConsent: boolean;
+  roles?: UserRole[];
+  permissions?: UserPermission[];
 }
 
 interface RegisterData {

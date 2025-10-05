@@ -142,6 +142,16 @@ export default function Login() {
               Regístrate aquí
             </button>
           </div>
+          <div className="text-sm text-center text-muted-foreground pt-2 border-t">
+            <button
+              type="button"
+              className="font-semibold text-primary hover:underline"
+              onClick={() => navigate('/employee-login')}
+              data-testid="link-employee-portal"
+            >
+              Acceso para empleados →
+            </button>
+          </div>
         </CardFooter>
       </Card>
     </div>
