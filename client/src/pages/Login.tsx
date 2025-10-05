@@ -38,7 +38,23 @@ export default function Login() {
 
     try {
       await login(data.email, data.password);
-      navigate('/products');
+      
+      const userResponse = await fetch("/api/auth/me", { credentials: "include" });
+      if (userResponse.ok) {
+        const userData = await userResponse.json();
+        
+        const hasAdminRole = userData.user.roles?.some((role: any) => 
+          role.name === "super_admin" || role.name === "zone_admin"
+        );
+        
+        if (hasAdminRole) {
+          navigate('/admin/dashboard');
+        } else {
+          navigate('/products');
+        }
+      } else {
+        navigate('/products');
+      }
     } catch (err: any) {
       setError(err.message || 'Error al iniciar sesión');
     } finally {
