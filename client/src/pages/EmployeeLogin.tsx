@@ -3,14 +3,13 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLocation } from "wouter";
-import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, ShieldCheck } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/contexts/AuthContext";
 
 const loginSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -22,6 +21,7 @@ type LoginFormData = z.infer<typeof loginSchema>;
 export default function EmployeeLogin() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { login } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<LoginFormData>({
@@ -32,53 +32,35 @@ export default function EmployeeLogin() {
     },
   });
 
-  const loginMutation = useMutation({
-    mutationFn: async (data: LoginFormData) => {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Error al iniciar sesión");
-      }
-
-      return response.json();
-    },
-    onSuccess: (data) => {
-      if (data.user.role === "super_admin" || data.user.role === "zone_admin") {
-        localStorage.setItem("auth_token", data.token);
-        localStorage.setItem("auth_user", JSON.stringify(data.user));
-        
-        toast({
-          title: "Bienvenido",
-          description: `Sesión iniciada como ${data.user.fullName}`,
-        });
-        
-        setLocation("/admin/dashboard");
-      } else {
-        toast({
-          title: "Acceso Denegado",
-          description: "No tienes permisos de empleado",
-          variant: "destructive",
-        });
-      }
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
-
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
     try {
-      await loginMutation.mutateAsync(data);
+      await login(data.email, data.password);
+      
+      const userResponse = await fetch("/api/auth/me", { credentials: "include" });
+      if (userResponse.ok) {
+        const userData = await userResponse.json();
+        
+        if (userData.user.role === "super_admin" || userData.user.role === "zone_admin") {
+          toast({
+            title: "Bienvenido",
+            description: `Sesión iniciada como ${userData.user.email}`,
+          });
+          setLocation("/admin/dashboard");
+        } else {
+          toast({
+            title: "Acceso Denegado",
+            description: "No tienes permisos de empleado",
+            variant: "destructive",
+          });
+        }
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Error al iniciar sesión",
+        variant: "destructive",
+      });
     } finally {
       setIsLoading(false);
     }

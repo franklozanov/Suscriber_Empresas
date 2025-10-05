@@ -59,44 +59,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
 
   useEffect(() => {
-    const storedToken = localStorage.getItem('auth_token');
-    const storedUser = localStorage.getItem('auth_user');
-
-    if (storedToken && storedUser) {
-      setToken(storedToken);
-      setUser(JSON.parse(storedUser));
-      refreshUser();
-    } else {
-      setIsLoading(false);
-    }
+    refreshUser();
   }, []);
 
   const refreshUser = async () => {
-    const storedToken = localStorage.getItem('auth_token');
-    if (!storedToken) {
-      setIsLoading(false);
-      return;
-    }
-
     try {
       const response = await fetch('/api/auth/me', {
-        headers: {
-          'Authorization': `Bearer ${storedToken}`,
-        },
+        credentials: 'include',
       });
 
       if (response.ok) {
-        const userData = await response.json();
-        setUser(userData);
-        localStorage.setItem('auth_user', JSON.stringify(userData));
+        const data = await response.json();
+        setUser(data.user);
+        setToken('authenticated');
       } else {
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('auth_user');
         setToken(null);
         setUser(null);
       }
     } catch (error) {
       console.error('Error refreshing user:', error);
+      setToken(null);
+      setUser(null);
     } finally {
       setIsLoading(false);
     }
@@ -109,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         headers: {
           'Content-Type': 'application/json',
         },
+        credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
 
@@ -118,10 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error(data.error || 'Error al iniciar sesión');
       }
 
-      setToken(data.token);
+      setToken('authenticated');
       setUser(data.user);
-      localStorage.setItem('auth_token', data.token);
-      localStorage.setItem('auth_user', JSON.stringify(data.user));
 
       toast({
         title: '¡Bienvenido!',
@@ -144,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         headers: {
           'Content-Type': 'application/json',
         },
+        credentials: 'include',
         body: JSON.stringify({ ...data, role: 'user' }),
       });
 
@@ -153,10 +136,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error(responseData.error || 'Error al registrar usuario');
       }
 
-      setToken(responseData.token);
+      setToken('authenticated');
       setUser(responseData.user);
-      localStorage.setItem('auth_token', responseData.token);
-      localStorage.setItem('auth_user', JSON.stringify(responseData.user));
 
       toast({
         title: '¡Registro exitoso!',
@@ -173,11 +154,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const logout = (redirectCallback?: () => void) => {
+  const logout = async (redirectCallback?: () => void) => {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+    
     setToken(null);
     setUser(null);
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('auth_user');
 
     toast({
       title: 'Sesión cerrada',
