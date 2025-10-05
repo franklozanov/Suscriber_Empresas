@@ -3,10 +3,26 @@ import { useToast } from '@/hooks/use-toast';
 
 interface User {
   id: string;
-  username: string;
+  documentType: string;
+  documentNumber: string;
+  fullName: string;
+  phone: string;
   email: string;
   role: string;
   emailVerified: boolean;
+  whatsappConsent: boolean;
+  emailConsent: boolean;
+}
+
+interface RegisterData {
+  documentType: string;
+  documentNumber: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  password: string;
+  whatsappConsent: boolean;
+  emailConsent: boolean;
 }
 
 interface AuthContextType {
@@ -14,7 +30,7 @@ interface AuthContextType {
   token: string | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (username: string, email: string, password: string) => Promise<void>;
+  register: (data: RegisterData) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -106,26 +122,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const register = async (username: string, email: string, password: string) => {
+  const register = async (data: RegisterData) => {
     try {
       const response = await fetch('/api/auth/register', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ username, email, password, role: 'user' }),
+        body: JSON.stringify({ ...data, role: 'user' }),
       });
 
-      const data = await response.json();
+      const responseData = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Error al registrar usuario');
+        throw new Error(responseData.error || 'Error al registrar usuario');
       }
 
-      setToken(data.token);
-      setUser(data.user);
-      localStorage.setItem('auth_token', data.token);
-      localStorage.setItem('auth_user', JSON.stringify(data.user));
+      setToken(responseData.token);
+      setUser(responseData.user);
+      localStorage.setItem('auth_token', responseData.token);
+      localStorage.setItem('auth_user', JSON.stringify(responseData.user));
 
       toast({
         title: '¡Registro exitoso!',
