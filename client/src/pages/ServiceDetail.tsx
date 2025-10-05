@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useRoute, Link } from "wouter";
+import { useRoute, useLocation, Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import type { Service, Subscription, ProcessPayment } from "@shared/schema";
 
 export default function ServiceDetail() {
   const [, params] = useRoute("/service/:id");
+  const [, setLocation] = useLocation();
   const serviceId = params?.id || "";
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
@@ -63,8 +64,7 @@ export default function ServiceDetail() {
   });
 
   const handlePayInstallment = (subscription: Subscription) => {
-    setSelectedSubscription(subscription);
-    setPaymentModalOpen(true);
+    setLocation(`/payment/${subscription.id}`);
   };
 
   const handlePayFull = (subscription: Subscription) => {

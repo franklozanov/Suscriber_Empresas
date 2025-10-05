@@ -15,6 +15,7 @@ import ServiceDetail from "@/pages/ServiceDetail";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
 import PaymentMethods from "@/pages/PaymentMethods";
+import PaymentCheckout from "@/pages/PaymentCheckout";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import VerifyEmail from "@/pages/VerifyEmail";
@@ -136,6 +137,8 @@ const ProtectedSettings = (): JSX.Element => <CustomerProtectedRoute component={
 // @ts-ignore
 const ProtectedPaymentMethods = (): JSX.Element => <CustomerProtectedRoute component={PaymentMethods} />;
 // @ts-ignore
+const ProtectedPaymentCheckout = (): JSX.Element => <CustomerProtectedRoute component={PaymentCheckout} />;
+// @ts-ignore
 const ProtectedAdminDashboard = (): JSX.Element => <EmployeeProtectedRoute component={AdminDashboard} />;
 // @ts-ignore
 const ProtectedSystemConfig = (): JSX.Element => <EmployeeProtectedRoute component={SystemConfigPage} />;
@@ -154,6 +157,7 @@ function Router() {
       <Route path="/profile" component={ProtectedProfile} />
       <Route path="/settings" component={ProtectedSettings} />
       <Route path="/payment-methods" component={ProtectedPaymentMethods} />
+      <Route path="/payment/:subscriptionId" component={ProtectedPaymentCheckout} />
       <Route path="/admin/dashboard" component={ProtectedAdminDashboard} />
       <Route path="/admin/system-config" component={ProtectedSystemConfig} />
       <Route component={NotFound} />
