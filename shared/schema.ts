@@ -173,3 +173,166 @@ export const insertSessionSchema = createInsertSchema(sessions).omit({
 
 export type InsertSession = z.infer<typeof insertSessionSchema>;
 export type Session = typeof sessions.$inferSelect;
+
+export const roles = pgTable("roles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  description: text("description").notNull(),
+  isSystemRole: boolean("is_system_role").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const insertRoleSchema = createInsertSchema(roles).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertRole = z.infer<typeof insertRoleSchema>;
+export type Role = typeof roles.$inferSelect;
+
+export const permissions = pgTable("permissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  resource: text("resource").notNull(),
+  action: text("action").notNull(),
+  description: text("description").notNull(),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const insertPermissionSchema = createInsertSchema(permissions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertPermission = z.infer<typeof insertPermissionSchema>;
+export type Permission = typeof permissions.$inferSelect;
+
+export const rolePermissions = pgTable("role_permissions", {
+  roleId: varchar("role_id").notNull().references(() => roles.id, { onDelete: "cascade" }),
+  permissionId: varchar("permission_id").notNull().references(() => permissions.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  pk: { columns: [table.roleId, table.permissionId] }
+}));
+
+export const insertRolePermissionSchema = createInsertSchema(rolePermissions).omit({
+  createdAt: true,
+});
+
+export type InsertRolePermission = z.infer<typeof insertRolePermissionSchema>;
+export type RolePermission = typeof rolePermissions.$inferSelect;
+
+export const userRoles = pgTable("user_roles", {
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  roleId: varchar("role_id").notNull().references(() => roles.id, { onDelete: "cascade" }),
+  assignedAt: timestamp("assigned_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  assignedBy: varchar("assigned_by").references(() => users.id),
+}, (table) => ({
+  pk: { columns: [table.userId, table.roleId] }
+}));
+
+export const insertUserRoleSchema = createInsertSchema(userRoles).omit({
+  assignedAt: true,
+});
+
+export type InsertUserRole = z.infer<typeof insertUserRoleSchema>;
+export type UserRole = typeof userRoles.$inferSelect;
+
+export const workCenters = pgTable("work_centers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  address: text("address").notNull(),
+  city: text("city").notNull(),
+  department: text("department").notNull(),
+  phone: text("phone").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  createdBy: varchar("created_by").references(() => users.id),
+});
+
+export const insertWorkCenterSchema = createInsertSchema(workCenters).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertWorkCenter = z.infer<typeof insertWorkCenterSchema>;
+export type WorkCenter = typeof workCenters.$inferSelect;
+
+export const zones = pgTable("zones", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  createdBy: varchar("created_by").references(() => users.id),
+});
+
+export const insertZoneSchema = createInsertSchema(zones).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertZone = z.infer<typeof insertZoneSchema>;
+export type Zone = typeof zones.$inferSelect;
+
+export const zoneWorkCenterMap = pgTable("zone_work_center_map", {
+  zoneId: varchar("zone_id").notNull().references(() => zones.id, { onDelete: "cascade" }),
+  workCenterId: varchar("work_center_id").notNull().references(() => workCenters.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  pk: { columns: [table.zoneId, table.workCenterId] }
+}));
+
+export type ZoneWorkCenterMap = typeof zoneWorkCenterMap.$inferSelect;
+
+export const zoneAdminAssignments = pgTable("zone_admin_assignments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  zoneId: varchar("zone_id").notNull().references(() => zones.id, { onDelete: "cascade" }),
+  assignedAt: timestamp("assigned_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  assignedBy: varchar("assigned_by").references(() => users.id),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const insertZoneAdminAssignmentSchema = createInsertSchema(zoneAdminAssignments).omit({
+  id: true,
+  assignedAt: true,
+});
+
+export type InsertZoneAdminAssignment = z.infer<typeof insertZoneAdminAssignmentSchema>;
+export type ZoneAdminAssignment = typeof zoneAdminAssignments.$inferSelect;
+
+export const customerZones = pgTable("customer_zones", {
+  customerId: varchar("customer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  zoneId: varchar("zone_id").notNull().references(() => zones.id, { onDelete: "cascade" }),
+  workCenterId: varchar("work_center_id").notNull().references(() => workCenters.id, { onDelete: "cascade" }),
+  assignedAt: timestamp("assigned_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  assignedBy: varchar("assigned_by").references(() => users.id),
+}, (table) => ({
+  pk: { columns: [table.customerId, table.zoneId] }
+}));
+
+export const insertCustomerZoneSchema = createInsertSchema(customerZones).omit({
+  assignedAt: true,
+});
+
+export type InsertCustomerZone = z.infer<typeof insertCustomerZoneSchema>;
+export type CustomerZone = typeof customerZones.$inferSelect;
+
+export const zoneAdminPermissions = pgTable("zone_admin_permissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  permissionId: varchar("permission_id").notNull().references(() => permissions.id, { onDelete: "cascade" }),
+  isGranted: boolean("is_granted").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const insertZoneAdminPermissionSchema = createInsertSchema(zoneAdminPermissions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertZoneAdminPermission = z.infer<typeof insertZoneAdminPermissionSchema>;
+export type ZoneAdminPermission = typeof zoneAdminPermissions.$inferSelect;
