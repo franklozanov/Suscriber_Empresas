@@ -89,7 +89,7 @@ export default function Products() {
       totalAmount: selectedProduct.price,
       paidAmount: data.initialPayment.toString(),
       totalInstallments: data.installments,
-      paidInstallments: 0,
+      paidInstallments: 1,
       nextPaymentDate,
       frequency: selectedProduct.paymentFrequency,
       status: "active",
