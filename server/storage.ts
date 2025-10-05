@@ -3,6 +3,8 @@ import {
   services, 
   subscriptions, 
   payments,
+  verificationTokens,
+  sessions,
   type User, 
   type InsertUser,
   type Service,
@@ -11,7 +13,11 @@ import {
   type InsertSubscription,
   type UpdateSubscription,
   type Payment,
-  type InsertPayment
+  type InsertPayment,
+  type VerificationToken,
+  type InsertVerificationToken,
+  type Session,
+  type InsertSession
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -20,7 +26,20 @@ export interface IStorage {
   // User methods
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, updates: Partial<User>): Promise<User>;
+  
+  // Verification token methods
+  createVerificationToken(token: InsertVerificationToken): Promise<VerificationToken>;
+  getVerificationToken(token: string): Promise<VerificationToken | undefined>;
+  deleteVerificationToken(token: string): Promise<void>;
+  
+  // Session methods
+  createSession(session: InsertSession): Promise<Session>;
+  getSession(token: string): Promise<Session | undefined>;
+  deleteSession(token: string): Promise<void>;
+  deleteUserSessions(userId: string): Promise<void>;
   
   // Service methods
   getAllServices(): Promise<Service[]>;
@@ -55,12 +74,72 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
+  }
+
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db
       .insert(users)
       .values(insertUser)
       .returning();
     return user;
+  }
+
+  async updateUser(id: string, updates: Partial<User>): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set(updates)
+      .where(eq(users.id, id))
+      .returning();
+    return user;
+  }
+
+  // Verification token methods
+  async createVerificationToken(insertToken: InsertVerificationToken): Promise<VerificationToken> {
+    const [token] = await db
+      .insert(verificationTokens)
+      .values(insertToken)
+      .returning();
+    return token;
+  }
+
+  async getVerificationToken(token: string): Promise<VerificationToken | undefined> {
+    const [verificationToken] = await db
+      .select()
+      .from(verificationTokens)
+      .where(eq(verificationTokens.token, token));
+    return verificationToken || undefined;
+  }
+
+  async deleteVerificationToken(token: string): Promise<void> {
+    await db.delete(verificationTokens).where(eq(verificationTokens.token, token));
+  }
+
+  // Session methods
+  async createSession(insertSession: InsertSession): Promise<Session> {
+    const [session] = await db
+      .insert(sessions)
+      .values(insertSession)
+      .returning();
+    return session;
+  }
+
+  async getSession(token: string): Promise<Session | undefined> {
+    const [session] = await db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.token, token));
+    return session || undefined;
+  }
+
+  async deleteSession(token: string): Promise<void> {
+    await db.delete(sessions).where(eq(sessions.token, token));
+  }
+
+  async deleteUserSessions(userId: string): Promise<void> {
+    await db.delete(sessions).where(eq(sessions.userId, userId));
   }
 
   // Service methods
