@@ -18,18 +18,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "El email ya está registrado" });
       }
 
-      const existingUsername = await storage.getUserByUsername(validatedData.username);
-      if (existingUsername) {
-        return res.status(400).json({ error: "El nombre de usuario ya está en uso" });
+      const existingDocument = await storage.getUserByDocumentNumber(validatedData.documentNumber);
+      if (existingDocument) {
+        return res.status(400).json({ error: "El número de documento ya está registrado" });
       }
 
       const hashedPassword = await bcrypt.hash(validatedData.password, 10);
 
       const user = await storage.createUser({
-        username: validatedData.username,
+        documentType: validatedData.documentType,
+        documentNumber: validatedData.documentNumber,
+        fullName: validatedData.fullName,
+        phone: validatedData.phone,
         email: validatedData.email,
         password: hashedPassword,
         role: validatedData.role || "user",
+        whatsappConsent: validatedData.whatsappConsent,
+        emailConsent: validatedData.emailConsent,
       });
 
       const verificationToken = nanoid(32);
@@ -44,7 +49,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       try {
-        await sendVerificationEmail(user.email, verificationToken, user.username);
+        await sendVerificationEmail(user.email, verificationToken, user.fullName);
       } catch (emailError) {
         console.error("Email sending failed (non-critical):", emailError);
       }
@@ -61,10 +66,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: "Usuario registrado exitosamente. Por favor verifica tu email.",
         user: {
           id: user.id,
-          username: user.username,
+          documentType: user.documentType,
+          documentNumber: user.documentNumber,
+          fullName: user.fullName,
+          phone: user.phone,
           email: user.email,
           role: user.role,
           emailVerified: user.emailVerified,
+          whatsappConsent: user.whatsappConsent,
+          emailConsent: user.emailConsent,
         },
         token,
         verificationUrl,
@@ -99,10 +109,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: "Inicio de sesión exitoso",
         user: {
           id: user.id,
-          username: user.username,
+          documentType: user.documentType,
+          documentNumber: user.documentNumber,
+          fullName: user.fullName,
+          phone: user.phone,
           email: user.email,
           role: user.role,
           emailVerified: user.emailVerified,
+          whatsappConsent: user.whatsappConsent,
+          emailConsent: user.emailConsent,
         },
         token,
       });
@@ -149,7 +164,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.deleteVerificationToken(token);
 
       try {
-        await sendWelcomeEmail(user.email, user.username);
+        await sendWelcomeEmail(user.email, user.fullName);
       } catch (emailError) {
         console.error("Welcome email sending failed (non-critical):", emailError);
       }
@@ -188,7 +203,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       try {
-        await sendVerificationEmail(user.email, verificationToken, user.username);
+        await sendVerificationEmail(user.email, verificationToken, user.fullName);
       } catch (emailError) {
         console.error("Email sending failed (non-critical):", emailError);
       }
@@ -218,10 +233,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({
         id: user.id,
-        username: user.username,
+        documentType: user.documentType,
+        documentNumber: user.documentNumber,
+        fullName: user.fullName,
+        phone: user.phone,
         email: user.email,
         role: user.role,
         emailVerified: user.emailVerified,
+        whatsappConsent: user.whatsappConsent,
+        emailConsent: user.emailConsent,
       });
     } catch (error: any) {
       console.error("Get user error:", error);
