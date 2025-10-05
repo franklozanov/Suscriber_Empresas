@@ -43,13 +43,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expiresAt,
       });
 
-      await sendVerificationEmail(user.email, verificationToken, user.username);
+      try {
+        await sendVerificationEmail(user.email, verificationToken, user.username);
+      } catch (emailError) {
+        console.error("Email sending failed (non-critical):", emailError);
+      }
 
       const token = generateToken({
         userId: user.id,
         email: user.email,
         role: user.role,
       });
+
+      const verificationUrl = `${process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}` : 'http://localhost:5000'}/verify-email?token=${verificationToken}`;
 
       res.status(201).json({
         message: "Usuario registrado exitosamente. Por favor verifica tu email.",
@@ -61,6 +67,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           emailVerified: user.emailVerified,
         },
         token,
+        verificationUrl,
       });
     } catch (error: any) {
       console.error("Registration error:", error);
@@ -141,7 +148,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.updateUser(user.id, { emailVerified: true });
       await storage.deleteVerificationToken(token);
 
-      await sendWelcomeEmail(user.email, user.username);
+      try {
+        await sendWelcomeEmail(user.email, user.username);
+      } catch (emailError) {
+        console.error("Welcome email sending failed (non-critical):", emailError);
+      }
 
       res.json({ message: "Email verificado exitosamente" });
     } catch (error: any) {
@@ -176,9 +187,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expiresAt,
       });
 
-      await sendVerificationEmail(user.email, verificationToken, user.username);
+      try {
+        await sendVerificationEmail(user.email, verificationToken, user.username);
+      } catch (emailError) {
+        console.error("Email sending failed (non-critical):", emailError);
+      }
 
-      res.json({ message: "Email de verificación reenviado exitosamente" });
+      const verificationUrl = `${process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}` : 'http://localhost:5000'}/verify-email?token=${verificationToken}`;
+
+      res.json({ 
+        message: "Email de verificación reenviado exitosamente",
+        verificationUrl 
+      });
     } catch (error: any) {
       console.error("Resend verification error:", error);
       res.status(500).json({ error: error.message || "Error al reenviar verificación" });

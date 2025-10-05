@@ -49,7 +49,7 @@ export default function Register() {
       setSuccess(true);
       setTimeout(() => {
         navigate('/');
-      }, 3000);
+      }, 5000);
     } catch (err: any) {
       setError(err.message || 'Error al registrar usuario');
     } finally {
@@ -74,12 +74,18 @@ export default function Register() {
               Tu cuenta ha sido creada exitosamente
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <Alert data-testid="alert-verification-required">
               <Mail className="h-4 w-4" />
               <AlertDescription>
-                Hemos enviado un correo de verificación a <strong>{form.getValues('email')}</strong>.
-                Por favor revisa tu bandeja de entrada y haz clic en el enlace de verificación para activar tu cuenta.
+                Se ha intentado enviar un correo de verificación a <strong>{form.getValues('email')}</strong>.
+                Si no recibes el correo, puedes verificar tu cuenta manualmente desde el perfil.
+              </AlertDescription>
+            </Alert>
+            <Alert variant="default" className="bg-blue-50 dark:bg-blue-950 border-blue-200 dark:border-blue-800">
+              <AlertDescription className="text-sm">
+                <strong>Nota de desarrollo:</strong> El envío de emails está limitado en modo de prueba.
+                Para verificar tu cuenta, contacta al administrador o utiliza la función de verificación manual.
               </AlertDescription>
             </Alert>
             <div className="mt-4 text-center text-sm text-muted-foreground">
