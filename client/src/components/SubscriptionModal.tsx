@@ -10,6 +10,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ConsecutiveSelector } from "@/components/ConsecutiveSelector";
+import { useToast } from "@/hooks/use-toast";
 
 interface SubscriptionModalProps {
   open: boolean;
@@ -26,6 +28,7 @@ interface SubscriptionModalProps {
     productId: string;
     initialPayment: number;
     installments: number;
+    consecutive: string;
   }) => void;
 }
 
@@ -39,6 +42,8 @@ const frequencyLabels: Record<string, string> = {
 export function SubscriptionModal({ open, onClose, product, onConfirm }: SubscriptionModalProps) {
   const [initialPayment, setInitialPayment] = useState("");
   const [installmentAmount, setInstallmentAmount] = useState(0);
+  const [consecutive, setConsecutive] = useState<string | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     if (product) {
@@ -52,11 +57,21 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
   const handleConfirm = () => {
     if (!product) return;
     
+    if (!consecutive) {
+      toast({
+        title: "Consecutivo requerido",
+        description: "Por favor selecciona un consecutivo para tu suscripción",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     const initial = parseFloat(initialPayment) || 0;
     onConfirm?.({
       productId: product.id,
       initialPayment: initial,
       installments: product.maxInstallments,
+      consecutive,
     });
     onClose();
   };
@@ -67,7 +82,7 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-md" data-testid="dialog-subscription">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="dialog-subscription">
         <DialogHeader>
           <DialogTitle>Suscribirse a {product.name}</DialogTitle>
           <DialogDescription>
@@ -76,6 +91,11 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
         </DialogHeader>
 
         <div className="space-y-4 py-4">
+          <ConsecutiveSelector
+            value={consecutive}
+            onChange={setConsecutive}
+          />
+
           <div className="space-y-2">
             <Label htmlFor="initialPayment">
               Pago Inicial (Opcional)

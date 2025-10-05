@@ -61,6 +61,7 @@ export default function Products() {
     productId: string;
     initialPayment: number;
     installments: number;
+    consecutive: string;
   }) => {
     if (!selectedProduct) return;
 
@@ -84,6 +85,7 @@ export default function Products() {
     const newSubscription: any = {
       serviceId: selectedProduct.id,
       subscriptionCode,
+      consecutive: data.consecutive,
       totalAmount: selectedProduct.price,
       paidAmount: data.initialPayment.toString(),
       totalInstallments: data.installments,
