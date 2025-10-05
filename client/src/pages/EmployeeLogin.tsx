@@ -41,7 +41,11 @@ export default function EmployeeLogin() {
       if (userResponse.ok) {
         const userData = await userResponse.json();
         
-        if (userData.user.role === "super_admin" || userData.user.role === "zone_admin") {
+        const hasEmployeeRole = userData.user.roles?.some((role: any) => 
+          role.name === "super_admin" || role.name === "zone_admin"
+        );
+        
+        if (hasEmployeeRole) {
           toast({
             title: "Bienvenido",
             description: `Sesión iniciada como ${userData.user.email}`,
