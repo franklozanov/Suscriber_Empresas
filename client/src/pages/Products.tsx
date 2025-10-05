@@ -121,16 +121,16 @@ export default function Products() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-4 py-6 sm:py-8">
         {subscribedServices.length > 0 && (
-          <div className="mb-12">
-            <div className="flex items-center gap-2 mb-6">
-              <h2 className="text-2xl font-bold">Mis Suscripciones Activas</h2>
-              <span className="px-3 py-1 rounded-full bg-primary text-primary-foreground text-sm font-medium">
+          <div className="mb-8 sm:mb-10">
+            <div className="flex items-center gap-2 mb-4 sm:mb-6">
+              <h2 className="text-xl sm:text-2xl font-bold">Mis Suscripciones Activas</h2>
+              <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-primary text-primary-foreground text-xs sm:text-sm font-medium">
                 {subscribedServices.length}
               </span>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
               {subscribedServices.map((service) => {
                 const subscription = subscriptions.find(sub => sub.serviceId === service.id && sub.status === "active");
                 return (
@@ -156,13 +156,13 @@ export default function Products() {
         )}
 
         <div>
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold mb-2">Servicios Disponibles</h2>
-            <p className="text-muted-foreground">
+          <div className="mb-4 sm:mb-6">
+            <h2 className="text-xl sm:text-2xl font-bold mb-1.5 sm:mb-2">Servicios Disponibles</h2>
+            <p className="text-sm sm:text-base text-muted-foreground">
               Explora y suscríbete a nuestros servicios con planes de pago flexibles
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
             {availableServices.map((service) => (
               <ProductCard
                 key={service.id}
