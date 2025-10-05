@@ -176,6 +176,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/auth/me", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      res.json({
+        user: {
+          id: req.user.id,
+          email: req.user.email,
+          role: req.user.role,
+          emailVerified: req.user.emailVerified,
+          roles: req.user.roles,
+          permissions: req.user.permissions,
+        }
+      });
+    } catch (error: any) {
+      console.error("Get user error:", error);
+      res.status(500).json({ error: error.message || "Error al obtener usuario" });
+    }
+  });
+
   app.post("/api/auth/resend-verification", authenticateUser, async (req: AuthRequest, res) => {
     try {
       if (!req.user) {

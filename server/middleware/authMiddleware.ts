@@ -1,9 +1,25 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { storage } from '../storage';
+import { db } from '../db';
+import { userRoles, roles, rolePermissions, permissions, zoneAdminPermissions } from '@shared/schema';
+import { eq } from 'drizzle-orm';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-key-change-in-production';
 const JWT_EXPIRES_IN = '7d';
+
+export interface UserPermission {
+  id: string;
+  name: string;
+  resource: string;
+  action: string;
+}
+
+export interface UserRole {
+  id: string;
+  name: string;
+  description: string;
+}
 
 export interface AuthRequest extends Request {
   user?: {
@@ -11,6 +27,8 @@ export interface AuthRequest extends Request {
     email: string;
     role: string;
     emailVerified: boolean;
+    roles: UserRole[];
+    permissions: UserPermission[];
   };
 }
 
@@ -30,6 +48,85 @@ export function verifyToken(token: string): TokenPayload {
   } catch (error) {
     throw new Error('Invalid or expired token');
   }
+}
+
+async function getUserRolesAndPermissions(userId: string): Promise<{
+  roles: UserRole[];
+  permissions: UserPermission[];
+}> {
+  const userRoleRecords = await db
+    .select({
+      roleId: userRoles.roleId,
+      roleName: roles.name,
+      roleDescription: roles.description,
+    })
+    .from(userRoles)
+    .innerJoin(roles, eq(userRoles.roleId, roles.id))
+    .where(eq(userRoles.userId, userId));
+
+  const userRolesList: UserRole[] = userRoleRecords.map(r => ({
+    id: r.roleId,
+    name: r.roleName,
+    description: r.roleDescription,
+  }));
+
+  const permissionsSet = new Map<string, UserPermission>();
+
+  if (userRoleRecords.length > 0) {
+    const roleIds = userRoleRecords.map(r => r.roleId);
+    
+    const { inArray } = await import('drizzle-orm');
+    
+    const rolePerms = await db
+      .select({
+        permissionId: permissions.id,
+        permissionName: permissions.name,
+        permissionResource: permissions.resource,
+        permissionAction: permissions.action,
+      })
+      .from(rolePermissions)
+      .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
+      .where(inArray(rolePermissions.roleId, roleIds));
+
+    for (const perm of rolePerms) {
+      permissionsSet.set(perm.permissionId, {
+        id: perm.permissionId,
+        name: perm.permissionName,
+        resource: perm.permissionResource,
+        action: perm.permissionAction,
+      });
+    }
+  }
+
+  const zoneAdminPerms = await db
+    .select({
+      permissionId: permissions.id,
+      permissionName: permissions.name,
+      permissionResource: permissions.resource,
+      permissionAction: permissions.action,
+      isGranted: zoneAdminPermissions.isGranted,
+    })
+    .from(zoneAdminPermissions)
+    .innerJoin(permissions, eq(zoneAdminPermissions.permissionId, permissions.id))
+    .where(eq(zoneAdminPermissions.userId, userId));
+
+  for (const perm of zoneAdminPerms) {
+    if (perm.isGranted) {
+      permissionsSet.set(perm.permissionId, {
+        id: perm.permissionId,
+        name: perm.permissionName,
+        resource: perm.permissionResource,
+        action: perm.permissionAction,
+      });
+    } else {
+      permissionsSet.delete(perm.permissionId);
+    }
+  }
+
+  return {
+    roles: userRolesList,
+    permissions: Array.from(permissionsSet.values()),
+  };
 }
 
 export async function authenticateUser(
@@ -57,11 +154,15 @@ export async function authenticateUser(
       });
     }
 
+    const { roles: userRolesList, permissions: userPermissionsList } = await getUserRolesAndPermissions(user.id);
+
     req.user = {
       id: user.id,
       email: user.email,
       role: user.role,
       emailVerified: user.emailVerified,
+      roles: userRolesList,
+      permissions: userPermissionsList,
     };
 
     next();
@@ -93,17 +194,23 @@ export async function requireEmailVerification(
   next();
 }
 
-export async function requireRole(roles: string[]) {
-  return async (req: AuthRequest, res: Response, next: NextFunction) => {
+export function requireRole(requiredRoles: string[]) {
+  return (req: AuthRequest, res: Response, next: NextFunction) => {
     if (!req.user) {
       return res.status(401).json({ 
         error: 'Usuario no autenticado' 
       });
     }
 
-    if (!roles.includes(req.user.role)) {
+    const hasRequiredRole = req.user.roles.some(userRole => 
+      requiredRoles.includes(userRole.name)
+    );
+
+    if (!hasRequiredRole) {
       return res.status(403).json({ 
-        error: 'No tienes permisos para realizar esta acción' 
+        error: 'No tienes permisos para realizar esta acción',
+        requiredRoles,
+        userRoles: req.user.roles.map(r => r.name),
       });
     }
 
@@ -111,7 +218,7 @@ export async function requireRole(roles: string[]) {
   };
 }
 
-export function optionalAuth(
+export async function optionalAuth(
   req: AuthRequest,
   res: Response,
   next: NextFunction
@@ -126,20 +233,104 @@ export function optionalAuth(
     const token = authHeader.substring(7);
     const payload = verifyToken(token);
 
-    storage.getUser(payload.userId).then(user => {
-      if (user) {
-        req.user = {
-          id: user.id,
-          email: user.email,
-          role: user.role,
-          emailVerified: user.emailVerified,
-        };
-      }
-      next();
-    }).catch(() => {
-      next();
-    });
+    const user = await storage.getUser(payload.userId);
+    if (user) {
+      const { roles: userRolesList, permissions: userPermissionsList } = await getUserRolesAndPermissions(user.id);
+      
+      req.user = {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        emailVerified: user.emailVerified,
+        roles: userRolesList,
+        permissions: userPermissionsList,
+      };
+    }
+    next();
   } catch (error) {
     next();
   }
+}
+
+export function requirePermission(requiredPermission: string) {
+  return (req: AuthRequest, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return res.status(401).json({ 
+        error: 'Usuario no autenticado' 
+      });
+    }
+
+    const hasPermission = req.user.permissions.some(
+      perm => perm.name === requiredPermission
+    );
+
+    if (!hasPermission) {
+      return res.status(403).json({ 
+        error: 'No tienes permisos para realizar esta acción',
+        requiredPermission,
+      });
+    }
+
+    next();
+  };
+}
+
+export function requireAnyPermission(requiredPermissions: string[]) {
+  return (req: AuthRequest, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return res.status(401).json({ 
+        error: 'Usuario no autenticado' 
+      });
+    }
+
+    const hasAnyPermission = requiredPermissions.some(requiredPerm =>
+      req.user!.permissions.some(perm => perm.name === requiredPerm)
+    );
+
+    if (!hasAnyPermission) {
+      return res.status(403).json({ 
+        error: 'No tienes permisos para realizar esta acción',
+        requiredPermissions,
+      });
+    }
+
+    next();
+  };
+}
+
+export function requireAllPermissions(requiredPermissions: string[]) {
+  return (req: AuthRequest, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return res.status(401).json({ 
+        error: 'Usuario no autenticado' 
+      });
+    }
+
+    const hasAllPermissions = requiredPermissions.every(requiredPerm =>
+      req.user!.permissions.some(perm => perm.name === requiredPerm)
+    );
+
+    if (!hasAllPermissions) {
+      const missingPermissions = requiredPermissions.filter(requiredPerm =>
+        !req.user!.permissions.some(perm => perm.name === requiredPerm)
+      );
+      
+      return res.status(403).json({ 
+        error: 'No tienes todos los permisos requeridos para realizar esta acción',
+        missingPermissions,
+      });
+    }
+
+    next();
+  };
+}
+
+export function hasPermission(user: AuthRequest['user'], permissionName: string): boolean {
+  if (!user) return false;
+  return user.permissions.some(perm => perm.name === permissionName);
+}
+
+export function hasRole(user: AuthRequest['user'], roleName: string): boolean {
+  if (!user) return false;
+  return user.roles.some(role => role.name === roleName);
 }
