@@ -43,15 +43,20 @@ export default function Login() {
       if (userResponse.ok) {
         const userData = await userResponse.json();
         
-        const hasAdminRole = userData.user.roles?.some((role: any) => 
+        const hasEmployeeRole = userData.user.roles?.some((role: any) => 
           role.name === "super_admin" || role.name === "zone_admin"
         );
         
-        if (hasAdminRole) {
-          navigate('/admin/dashboard');
-        } else {
-          navigate('/products');
+        if (hasEmployeeRole) {
+          setError('Los empleados deben ingresar por el portal de empleados');
+          await fetch('/api/auth/logout', {
+            method: 'POST',
+            credentials: 'include',
+          });
+          return;
         }
+        
+        navigate('/products');
       } else {
         navigate('/products');
       }

@@ -50,12 +50,16 @@ export default function EmployeeLogin() {
             title: "Bienvenido",
             description: `Sesión iniciada como ${userData.user.email}`,
           });
-          setLocation("/admin/dashboard");
+          setLocation("/admin");
         } else {
           toast({
             title: "Acceso Denegado",
             description: "No tienes permisos de empleado",
             variant: "destructive",
+          });
+          await fetch('/api/auth/logout', {
+            method: 'POST',
+            credentials: 'include',
           });
         }
       }
