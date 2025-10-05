@@ -46,6 +46,12 @@ This is a Colombian subscription billing platform web application that enables c
 - Profile page dynamically shows authenticated user's real data
 - No test/mock data in production
 
+**Email Configuration (Resend):**
+- ✅ Resend integration configured and working
+- ⚠️ Development mode: Only sends to fran.kja95@gmail.com
+- 📋 For production: Verify domain at resend.com/domains and update FROM_EMAIL
+- ❌ WhatsApp/SMS: Not configured (intentionally disabled)
+
 ## Previous Changes (October 2024)
 
 **Navigation & Layout:**
