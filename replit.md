@@ -4,6 +4,29 @@ This is a Colombian subscription billing platform web application that enables c
 
 ## Recent Changes (October 2024)
 
+**RBAC System Implementation (October 5, 2024):**
+- ✅ **Database Schema**: Created 11 new tables for complete RBAC system
+  - Core RBAC: roles, permissions, role_permissions, user_roles, zone_admin_permissions
+  - Organizational: work_centers, zones, zone_work_center_map, zone_admin_assignments, customer_zones
+- ✅ **Roles & Permissions Seeded**: 3 system roles with granular permissions
+  - super_admin: 33 global permissions (full system access)
+  - zone_admin: 12 limited permissions (scoped to assigned zones)
+  - customer: 4 basic permissions (self-service only)
+- ✅ **Authentication Middleware Enhanced**:
+  - getUserRolesAndPermissions() loads user roles and permissions on each request
+  - Optimized queries: eliminated N+1 pattern using inArray()
+  - Supports zone-level permission overrides (grant/revoke)
+  - AuthRequest includes roles[] and permissions[] arrays
+- ✅ **Authorization Middleware Created**:
+  - requirePermission(name): Check single permission
+  - requireAnyPermission(names[]): Check if user has any of the permissions
+  - requireAllPermissions(names[]): Check if user has all permissions
+  - requireRole(roles[]): Check if user has any of the roles
+  - hasPermission() and hasRole() helper functions
+- ✅ **API Route Added**: GET /api/auth/me returns user with roles and permissions
+- ✅ **E2E Tests Passed**: Verified admin user has super_admin role with 33 permissions
+- 🔒 **Admin User**: admin@example.com / Admin123! (super_admin role assigned)
+
 **MVP Requirements Document Created (October 5, 2024):**
 - 📋 Created comprehensive technical requirements document: `REQUIREMENTS_MVP.md`
 - 🎯 Defined multi-role architecture (Super Admin, Zone Admin, Customer)
