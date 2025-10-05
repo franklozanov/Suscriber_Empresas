@@ -22,7 +22,6 @@ import { Loader2 } from "lucide-react";
 
 function ProtectedRoute({ component: Component }: { component: () => JSX.Element }) {
   const { user, isLoading } = useAuth();
-  const [, navigate] = useLocation();
 
   if (isLoading) {
     return (
@@ -33,8 +32,7 @@ function ProtectedRoute({ component: Component }: { component: () => JSX.Element
   }
 
   if (!user) {
-    navigate('/login');
-    return null;
+    return <Redirect to="/login" />;
   }
 
   return <Component />;
