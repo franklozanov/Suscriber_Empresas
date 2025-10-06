@@ -24,6 +24,15 @@ The platform uses Drizzle ORM with PostgreSQL (via Neon serverless) for database
 
 Authentication is based on email/password, with session management using httpOnly cookies. The system supports Colombian document types for identity and incorporates explicit Habeas Data consent capture (Ley 1581/2012) with consent metadata tracking. A comprehensive Role-Based Access Control (RBAC) system with granular permissions and role assignments (Super Admin, Zone Admin, Customer) is implemented, supporting zone-level permission overrides. Security enhancements include mandatory JWT_SECRET, httpOnly cookies for tokens, and user data model overhaul to use Colombian identity documents, ensuring session isolation and protection against unauthorized data access.
 
+### Session Security & Token Revocation
+*   **Active Session Tracking:** `activeSessions` table tracks all valid user sessions with sessionToken, userId, deviceFingerprint, ipAddress, userAgent, isValid flag, and expiration timestamps
+*   **Automatic Session Invalidation:** When a user logs in or registers, all previous sessions for that user are automatically invalidated, preventing role confusion when multiple users share the same browser
+*   **Middleware Session Validation:** `authenticateUser` middleware verifies both JWT validity AND active session existence before allowing requests, ensuring revoked tokens cannot be used
+*   **Frontend Session Detection:** Client-side error handler detects `sessionInvalidated: true` responses and automatically reloads the page, forcing re-authentication
+*   **Session Activity Tracking:** `lastActivity` timestamp updated on each authenticated request for monitoring and potential future inactivity checks
+*   **Automatic Cleanup:** `cleanExpiredSessions()` method removes expired session records from database
+*   **Security Benefits:** Prevents scenario where client interface displays with employee permissions after shared browser login, ensures immediate token revocation takes effect
+
 ## UI/UX Decisions
 
 The UI features a collapsible sidebar navigation. Service detail pages display active subscriptions with progress bars for payments and installments. Subscription cards prioritize service name and code, with reduced text sizes for details. The "Mis Suscripciones Activas" section on the Products page displays comprehensive service information. Profile management includes personal info, security tabs (password change, 2FA, session management, account deletion), and notification/communication preferences. 

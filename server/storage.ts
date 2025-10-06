@@ -255,12 +255,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getActiveSession(sessionToken: string): Promise<ActiveSession | undefined> {
+    const now = new Date();
     const [session] = await db
       .select()
       .from(activeSessions)
       .where(and(
         eq(activeSessions.sessionToken, sessionToken),
-        eq(activeSessions.isValid, true)
+        eq(activeSessions.isValid, true),
+        gt(activeSessions.expiresAt, now)
       ));
     return session || undefined;
   }

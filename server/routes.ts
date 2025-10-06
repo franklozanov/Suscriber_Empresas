@@ -88,8 +88,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       await storage.invalidateUserSessions(user.id);
 
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + 7);
+      const sessionExpiresAt = new Date();
+      sessionExpiresAt.setDate(sessionExpiresAt.getDate() + 7);
 
       await storage.createActiveSession({
         userId: user.id,
@@ -98,7 +98,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ipAddress: req.ip || req.connection.remoteAddress || null,
         userAgent: req.headers['user-agent'] || null,
         isValid: true,
-        expiresAt,
+        expiresAt: sessionExpiresAt,
       });
 
       res.cookie('auth_token', token, {
@@ -154,8 +154,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       await storage.invalidateUserSessions(user.id);
 
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + 7);
+      const sessionExpiresAt = new Date();
+      sessionExpiresAt.setDate(sessionExpiresAt.getDate() + 7);
 
       await storage.createActiveSession({
         userId: user.id,
@@ -164,7 +164,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ipAddress: req.ip || req.connection.remoteAddress || null,
         userAgent: req.headers['user-agent'] || null,
         isValid: true,
-        expiresAt,
+        expiresAt: sessionExpiresAt,
       });
 
       res.cookie('auth_token', token, {
