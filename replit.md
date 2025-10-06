@@ -35,10 +35,24 @@ The UI features a collapsible sidebar navigation. Service detail pages display a
 *   **Client Subscription View:** Detailed view of all subscriptions for a specific client, showing payment progress, installment status, and subscription details
 *   **Manual Payment Registration:** Administrators can register payments received via alternative methods (transfer, cash, check, consignation) with automatic calculation of installments covered and date advancement
 *   **Payment Frequencies:** Support for seven frequency options (Diaria, Semanal, Quincenal, Mensual, Trimestral, Semestral, Anual) across all management interfaces
+*   **Roles & Permissions Management:** Complete RBAC interface for creating, editing, and deleting roles with granular permission assignments. System roles (super_admin, zone_admin, customer) are protected from modification/deletion through server-side validation
+*   **System Configuration:** Centralized configuration interface with tabbed sections for General settings, Company info, Notifications, SMTP config, and Consecutives management
 
 ## Technical Implementations
 
-The platform includes a complete payment processing flow with installment payments, full balance payment options, and automatic recalculation of payment dates. Subscription creation features auto-generated codes, frequency handling (Diaria, Semanal, Quincenal, Mensual, Trimestral, Semestral, Anual), and initial payment selection with corrected installment logic where the initial payment is mandatory and counts as the first installment. Registration forms support Colombian identity document types and consent preferences. Resend is configured for email delivery, with development mode restrictions.
+### Automated Payment Reminders
+*   **Scheduled Task System:** Cron job-based scheduler using `node-cron` library runs daily at 9:00 AM Colombia time
+*   **Reminder Logic:**
+    *   Queries active subscriptions with payment dates within next 3 days (configurable)
+    *   Sends formatted email reminders with payment details, service info, next payment date, and cutoff date
+    *   Uses existing `sendPaymentReminderEmail` service with professional HTML email templates
+    *   Calculates cutoff date based on service grace period (default: 3 days after payment date)
+*   **Scheduler Service:** `server/services/reminderScheduler.ts` exports `initPaymentReminderScheduler()` initialized on server startup
+*   **Admin Test Endpoint:** POST `/api/admin/test-reminders` allows administrators to manually trigger reminder checks with configurable `daysBefore` parameter
+*   **Storage Integration:** Uses `storage.getSubscriptionsNeedingReminder(daysBefore)` method to query subscriptions with upcoming payments
+*   **Error Handling:** Individual email failures logged without affecting other reminder sends; comprehensive logging for monitoring scheduler activity
+
+The platform includes a complete payment processing flow with installment payments, full balance payment options, and automatic recalculation of payment dates. Subscription creation features auto-generated codes, frequency handling (Diaria, Semanal, Quincenal, Mensual, Trimestral, Semestral, Anual), and initial payment selection with corrected installment logic where the initial payment is mandatory and counts as the first installment. Registration forms support Colombian identity document types and consent preferences. Resend is configured for email delivery, with development mode restrictions. Email service includes verification, welcome, password reset, and payment reminder templates with professional HTML styling and Colombian localization.
 
 ### Payment Checkout System
 *   **Dedicated Payment Page:** `/payment/:subscriptionId` route for processing individual installment payments

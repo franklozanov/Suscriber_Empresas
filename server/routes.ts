@@ -1444,6 +1444,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Payment reminders test endpoint - Admin only
+  app.post("/api/admin/test-reminders", authenticateUser, requireAnyPermission(['system:config:update']), async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const daysBefore = parseInt(req.body.daysBefore) || 3;
+      const subscriptionsNeedingReminder = await storage.getSubscriptionsNeedingReminder(daysBefore);
+      
+      let successCount = 0;
+      let errorCount = 0;
+      const results = [];
+      
+      for (const { subscription, service, user } of subscriptionsNeedingReminder) {
+        try {
+          const nextPaymentDate = new Date(subscription.nextPaymentDate);
+          const cutoffDate = new Date(nextPaymentDate);
+          cutoffDate.setDate(cutoffDate.getDate() + (service.gracePeriodDays || 3));
+          
+          const formatCurrency = (amount: string | number) => {
+            const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+            return new Intl.NumberFormat('es-CO', {
+              style: 'currency',
+              currency: 'COP',
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 0,
+            }).format(numAmount);
+          };
+          
+          await sendPaymentReminderEmail(
+            user.email,
+            user.fullName,
+            service.name,
+            nextPaymentDate.toISOString(),
+            cutoffDate.toISOString(),
+            formatCurrency(subscription.totalAmount),
+            parseInt(subscription.id)
+          );
+          
+          successCount++;
+          results.push({
+            success: true,
+            subscriptionCode: subscription.subscriptionCode,
+            userEmail: user.email,
+            nextPaymentDate: nextPaymentDate.toISOString(),
+          });
+        } catch (error: any) {
+          errorCount++;
+          results.push({
+            success: false,
+            subscriptionCode: subscription.subscriptionCode,
+            error: error.message,
+          });
+        }
+      }
+      
+      res.json({
+        totalFound: subscriptionsNeedingReminder.length,
+        successCount,
+        errorCount,
+        results,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al probar recordatorios" });
+    }
+  });
+
   // Consecutives routes
   app.get("/api/consecutives/available", authenticateUser, async (req: AuthRequest, res) => {
     try {
