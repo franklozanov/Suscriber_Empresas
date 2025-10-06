@@ -882,6 +882,11 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async getAllSystemConfigs(): Promise<SystemConfig[]> {
+    const configs = await db.select().from(systemConfig);
+    return configs;
+  }
+
   async getAvailableConsecutives(): Promise<string[]> {
     const config = await this.getSystemConfig('consecutiveDigits');
     const digits = config ? parseInt(config.value) : 4;

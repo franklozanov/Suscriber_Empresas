@@ -1405,6 +1405,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // System config routes - Admin only
+  app.get("/api/system-config/all", async (req, res) => {
+    try {
+      const configs = await storage.getAllSystemConfigs();
+      res.json(configs);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener configuraciones" });
+    }
+  });
+
   app.get("/api/system-config/:key", async (req, res) => {
     try {
       const config = await storage.getSystemConfig(req.params.key);

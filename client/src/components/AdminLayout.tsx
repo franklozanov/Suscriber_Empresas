@@ -8,6 +8,7 @@ import ClientsManagement from "@/pages/admin/ClientsManagement";
 import ClientSubscriptions from "@/pages/admin/ClientSubscriptions";
 import Security from "@/pages/admin/Security";
 import RolesPermissionsManagement from "@/pages/admin/RolesPermissionsManagement";
+import SystemConfigPage from "@/pages/admin/SystemConfigPage";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
@@ -108,6 +109,9 @@ export function AdminLayout() {
               </Route>
               <Route path="/admin/security">
                 {() => <ProtectedAdminRoute component={Security} />}
+              </Route>
+              <Route path="/admin/system-config">
+                {() => <ProtectedAdminRoute component={SystemConfigPage} />}
               </Route>
               <Route component={NotFound} />
             </Switch>
