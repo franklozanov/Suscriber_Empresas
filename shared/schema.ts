@@ -56,6 +56,7 @@ export const services = pgTable("services", {
   startDate: timestamp("start_date").notNull(),
   endDate: timestamp("end_date").notNull(),
   includes: text("includes").array().notNull().default(sql`ARRAY[]::text[]`),
+  gracePeriodDays: integer("grace_period_days").notNull().default(3),
 });
 
 export const insertServiceSchema = createInsertSchema(services).omit({
@@ -78,6 +79,7 @@ export const subscriptions = pgTable("subscriptions", {
   nextPaymentDate: timestamp("next_payment_date").notNull(),
   frequency: text("frequency").notNull(),
   status: text("status").notNull().default("active"),
+  suspendedAt: timestamp("suspended_at"),
   createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => ({
   userConsecutiveIdx: uniqueIndex("user_consecutive_idx").on(table.userId, table.consecutive),

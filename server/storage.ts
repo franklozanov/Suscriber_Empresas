@@ -63,6 +63,8 @@ export interface IStorage {
   getSubscriptionById(id: string): Promise<Subscription | undefined>;
   createSubscription(subscription: InsertSubscription): Promise<Subscription>;
   updateSubscription(id: string, updates: UpdateSubscription): Promise<Subscription>;
+  suspendOverdueSubscriptions(): Promise<{ suspended: number; subscriptions: Subscription[]; skipped: number; errors: string[] }>;
+  reactivateSubscription(subscriptionId: string): Promise<Subscription>;
   
   // Payment methods
   getPaymentsBySubscriptionId(subscriptionId: string): Promise<Payment[]>;
@@ -254,6 +256,108 @@ export class DatabaseStorage implements IStorage {
       .set(updates)
       .where(eq(subscriptions.id, id))
       .returning();
+    return subscription;
+  }
+
+  async suspendOverdueSubscriptions(): Promise<{ suspended: number; subscriptions: Subscription[]; skipped: number; errors: string[] }> {
+    // Get all active subscriptions with their services
+    const activeSubscriptions = await db
+      .select({
+        subscription: subscriptions,
+        service: services,
+      })
+      .from(subscriptions)
+      .leftJoin(services, eq(subscriptions.serviceId, services.id))
+      .where(eq(subscriptions.status, "active"));
+
+    const suspendedSubscriptions: Subscription[] = [];
+    const errors: string[] = [];
+    let skipped = 0;
+    const now = new Date();
+
+    for (const { subscription, service } of activeSubscriptions) {
+      try {
+        // Validate service exists
+        if (!service) {
+          skipped++;
+          errors.push(`Subscription ${subscription.id}: Service not found`);
+          continue;
+        }
+
+        // Validate nextPaymentDate is valid
+        if (!subscription.nextPaymentDate) {
+          skipped++;
+          errors.push(`Subscription ${subscription.id}: Missing nextPaymentDate`);
+          continue;
+        }
+
+        const nextPaymentDate = new Date(subscription.nextPaymentDate);
+        
+        // Validate date is valid
+        if (isNaN(nextPaymentDate.getTime())) {
+          skipped++;
+          errors.push(`Subscription ${subscription.id}: Invalid nextPaymentDate`);
+          continue;
+        }
+
+        // Calculate cutoff date: nextPaymentDate + gracePeriodDays
+        const cutoffDate = new Date(nextPaymentDate);
+        cutoffDate.setDate(cutoffDate.getDate() + service.gracePeriodDays);
+
+        // If current date is past cutoff date, suspend the subscription
+        if (now > cutoffDate) {
+          const [suspended] = await db
+            .update(subscriptions)
+            .set({
+              status: "suspended",
+              suspendedAt: now,
+            })
+            .where(eq(subscriptions.id, subscription.id))
+            .returning();
+
+          if (suspended) {
+            suspendedSubscriptions.push(suspended);
+          }
+        }
+      } catch (error: any) {
+        skipped++;
+        errors.push(`Subscription ${subscription.id}: ${error.message}`);
+      }
+    }
+
+    return {
+      suspended: suspendedSubscriptions.length,
+      subscriptions: suspendedSubscriptions,
+      skipped,
+      errors,
+    };
+  }
+
+  async reactivateSubscription(subscriptionId: string): Promise<Subscription> {
+    // First check if subscription exists and is suspended
+    const [existing] = await db
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.id, subscriptionId));
+
+    if (!existing) {
+      throw new Error("Subscription not found");
+    }
+
+    if (existing.status !== "suspended") {
+      throw new Error(`Cannot reactivate subscription with status: ${existing.status}. Only suspended subscriptions can be reactivated.`);
+    }
+
+    // Reactivate the subscription
+    const [subscription] = await db
+      .update(subscriptions)
+      .set({
+        status: "active",
+        suspendedAt: null,
+      })
+      .where(eq(subscriptions.id, subscriptionId))
+      .returning();
+
     return subscription;
   }
 

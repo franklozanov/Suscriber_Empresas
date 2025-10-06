@@ -746,6 +746,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin subscription management endpoints
+  app.post("/api/admin/subscriptions/suspend-overdue", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const result = await storage.suspendOverdueSubscriptions();
+      
+      res.json({
+        message: `Se suspendieron ${result.suspended} suscripción(es) vencida(s)`,
+        ...result,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al suspender suscripciones" });
+    }
+  });
+
+  app.post("/api/admin/subscriptions/:id/reactivate", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const subscriptionId = req.params.id;
+      const subscription = await storage.reactivateSubscription(subscriptionId);
+      
+      res.json({
+        message: "Suscripción reactivada exitosamente",
+        subscription,
+      });
+    } catch (error: any) {
+      const statusCode = error.message?.includes("not found") ? 404 : 500;
+      res.status(statusCode).json({ error: error.message || "Error al reactivar suscripción" });
+    }
+  });
+
   // Payment methods routes
   app.get("/api/payment-methods", authenticateUser, async (req: AuthRequest, res) => {
     try {
