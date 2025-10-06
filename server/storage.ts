@@ -36,6 +36,7 @@ export interface IStorage {
   getUserByDocumentNumber(documentNumber: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: Partial<User>): Promise<User>;
+  getAllUsers(): Promise<User[]>;
   
   // Verification token methods
   createVerificationToken(token: InsertVerificationToken): Promise<VerificationToken>;
@@ -118,6 +119,10 @@ export class DatabaseStorage implements IStorage {
       .where(eq(users.id, id))
       .returning();
     return user;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(desc(users.createdAt));
   }
 
   // Verification token methods

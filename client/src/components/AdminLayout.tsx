@@ -2,6 +2,7 @@ import { Switch, Route, useLocation } from "wouter";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/AdminSidebar";
 import AdminDashboardPage from "@/pages/admin/AdminDashboardPage";
+import UsersManagement from "@/pages/admin/UsersManagement";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
@@ -62,12 +63,7 @@ export function AdminLayout() {
                 {() => <ProtectedAdminRoute component={AdminDashboardPage} />}
               </Route>
               <Route path="/admin/users">
-                {() => (
-                  <div className="p-6">
-                    <h1 className="text-3xl font-bold">Gestión de Usuarios</h1>
-                    <p className="text-muted-foreground mt-1">Próximamente...</p>
-                  </div>
-                )}
+                {() => <ProtectedAdminRoute component={UsersManagement} />}
               </Route>
               <Route path="/admin/services">
                 {() => (

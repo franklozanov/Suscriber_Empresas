@@ -445,6 +445,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/admin/users", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const hasAdminRole = req.user.role === "admin";
+      if (!hasAdminRole) {
+        return res.status(403).json({ error: "No tienes permiso para acceder a esta información" });
+      }
+
+      const allUsers = await storage.getAllUsers();
+      
+      const usersWithoutPasswords = allUsers.map(user => {
+        const { password, ...userWithoutPassword } = user;
+        return userWithoutPassword;
+      });
+      
+      res.json(usersWithoutPasswords);
+    } catch (error: any) {
+      console.error("Get all users error:", error);
+      res.status(500).json({ error: error.message || "Error al obtener usuarios" });
+    }
+  });
+
+  app.patch("/api/admin/users/:id", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const hasAdminRole = req.user.role === "admin";
+      if (!hasAdminRole) {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const { id } = req.params;
+      const updates: Partial<User> = {};
+      
+      if (req.body.fullName !== undefined) updates.fullName = req.body.fullName;
+      if (req.body.phone !== undefined) updates.phone = req.body.phone;
+      if (req.body.role !== undefined) updates.role = req.body.role;
+
+      const updatedUser = await storage.updateUser(id, updates);
+      
+      const { password, ...userWithoutPassword } = updatedUser;
+      res.json(userWithoutPassword);
+    } catch (error: any) {
+      console.error("Update user error:", error);
+      res.status(500).json({ error: error.message || "Error al actualizar usuario" });
+    }
+  });
+
   // Services routes
   app.get("/api/services", async (req, res) => {
     try {
