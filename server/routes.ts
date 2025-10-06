@@ -630,6 +630,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/admin/clients/summary", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const hasAdminRole = req.user.role === "admin";
+      if (!hasAdminRole) {
+        return res.status(403).json({ error: "No tienes permiso para acceder a esta información" });
+      }
+
+      const allUsers = await storage.getAllUsers();
+      const clientSummaries = await Promise.all(
+        allUsers
+          .filter(user => user.role === "user")
+          .map(async (user) => {
+            const subscriptions = await storage.getSubscriptionsByUserId(user.id);
+            const activeSubscriptions = subscriptions.filter(sub => sub.status === "active");
+            
+            const totalPendingBalance = activeSubscriptions.reduce((sum, sub) => {
+              const total = parseFloat(sub.totalAmount);
+              const paid = parseFloat(sub.paidAmount);
+              return sum + (total - paid);
+            }, 0);
+
+            return {
+              userId: user.id,
+              fullName: user.fullName,
+              email: user.email,
+              status: user.status,
+              activeSubscriptionsCount: activeSubscriptions.length,
+              totalPendingBalance: totalPendingBalance.toFixed(2),
+            };
+          })
+      );
+      
+      res.json(clientSummaries);
+    } catch (error: any) {
+      console.error("Get clients summary error:", error);
+      res.status(500).json({ error: error.message || "Error al obtener resumen de clientes" });
+    }
+  });
+
   // Services routes
   app.get("/api/services", async (req, res) => {
     try {
