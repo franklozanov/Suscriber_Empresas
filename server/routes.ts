@@ -403,12 +403,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { db } = await import("./db");
       const { users, services, subscriptions, payments } = await import("@shared/schema");
-      const { sql, gte, lte, and, desc, count, sum } = await import("drizzle-orm");
+      const { sql, gte, lte, and, desc, count, sum, eq } = await import("drizzle-orm");
 
       const allServices = await storage.getAllServices();
       
       const [usersCount] = await db.select({ count: count() }).from(users);
+      
+      const [clientsCount] = await db
+        .select({ count: count() })
+        .from(users)
+        .where(eq(users.role, 'user'));
+      
       const [subscriptionsCount] = await db.select({ count: count() }).from(subscriptions);
+      
+      const [activeSubscriptionsCount] = await db
+        .select({ count: count() })
+        .from(subscriptions)
+        .where(eq(subscriptions.status, 'active'));
+      
+      const [paymentsCount] = await db.select({ count: count() }).from(payments);
       
       const now = new Date();
       const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -423,6 +436,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
             lte(payments.paymentDate, lastDayOfMonth)
           )
         );
+      
+      const allSubscriptions = await db
+        .select({
+          totalAmount: subscriptions.totalAmount,
+          paidAmount: subscriptions.paidAmount,
+          status: subscriptions.status,
+        })
+        .from(subscriptions);
+      
+      let pendingPaymentsAmount = 0;
+      let pendingSubscriptionsCount = 0;
+      
+      allSubscriptions.forEach(sub => {
+        if (sub.status !== 'completed' && sub.status !== 'canceled') {
+          const remaining = parseFloat(sub.totalAmount) - parseFloat(sub.paidAmount);
+          if (remaining > 0) {
+            pendingPaymentsAmount += remaining;
+            pendingSubscriptionsCount++;
+          }
+        }
+      });
       
       const recentSubscriptions = await db
         .select({
@@ -517,8 +551,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({
         totalUsers: usersCount.count,
+        totalClients: clientsCount.count,
         totalServices: allServices.length,
         totalSubscriptions: subscriptionsCount.count,
+        activeSubscriptions: activeSubscriptionsCount.count,
+        totalPayments: paymentsCount.count,
+        pendingPaymentsAmount: pendingPaymentsAmount.toFixed(2),
+        pendingSubscriptionsCount: pendingSubscriptionsCount,
         monthlyRevenue: monthlyRevenueResult?.total || "0",
         recentActivity,
         upcomingPayments
