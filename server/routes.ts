@@ -404,7 +404,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { db } = await import("./db");
       const { users, services, subscriptions, payments } = await import("@shared/schema");
-      const { sql, gte, lte, and, desc, count, sum, eq, inArray } = await import("drizzle-orm");
+      const { sql, gte, lte, and, desc, count, sum, eq, inArray, lt } = await import("drizzle-orm");
 
       const allServices = await storage.getAllServices();
       
@@ -414,6 +414,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .select({ count: count() })
         .from(users)
         .where(eq(users.role, 'user'));
+      
+      const activeClientsResult = await db
+        .select({ userId: subscriptions.userId })
+        .from(subscriptions)
+        .where(
+          and(
+            eq(subscriptions.status, 'active'),
+            eq(users.role, 'user')
+          )
+        )
+        .innerJoin(users, eq(users.id, subscriptions.userId))
+        .groupBy(subscriptions.userId);
+      
+      const activeClientsCount = activeClientsResult.length;
       
       const [subscriptionsCount] = await db.select({ count: count() }).from(subscriptions);
       
@@ -443,11 +457,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalAmount: subscriptions.totalAmount,
           paidAmount: subscriptions.paidAmount,
           status: subscriptions.status,
+          nextPaymentDate: subscriptions.nextPaymentDate,
         })
         .from(subscriptions);
       
       let pendingPaymentsAmount = 0;
       let pendingSubscriptionsCount = 0;
+      let overdueAmount = 0;
+      let overdueSubscriptionsCount = 0;
+      
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
       
       allSubscriptions.forEach(sub => {
         if (sub.status !== 'completed' && sub.status !== 'canceled') {
@@ -455,6 +475,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (remaining > 0) {
             pendingPaymentsAmount += remaining;
             pendingSubscriptionsCount++;
+            
+            if (sub.status === 'active' && sub.nextPaymentDate) {
+              const nextPayment = new Date(sub.nextPaymentDate);
+              nextPayment.setHours(0, 0, 0, 0);
+              if (nextPayment < today) {
+                overdueAmount += remaining;
+                overdueSubscriptionsCount++;
+              }
+            }
           }
         }
       });
@@ -553,12 +582,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({
         totalUsers: usersCount.count,
         totalClients: clientsCount.count,
+        activeClients: activeClientsCount,
         totalServices: allServices.length,
         totalSubscriptions: subscriptionsCount.count,
         activeSubscriptions: activeSubscriptionsCount.count,
         totalPayments: paymentsCount.count,
         pendingPaymentsAmount: pendingPaymentsAmount.toFixed(2),
         pendingSubscriptionsCount: pendingSubscriptionsCount,
+        overdueAmount: overdueAmount.toFixed(2),
+        overdueSubscriptionsCount: overdueSubscriptionsCount,
         monthlyRevenue: monthlyRevenueResult?.total || "0",
         recentActivity,
         upcomingPayments
