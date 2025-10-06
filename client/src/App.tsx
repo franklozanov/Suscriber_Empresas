@@ -28,7 +28,7 @@ import SuperAdminDashboard from "@/pages/dashboards/SuperAdminDashboard";
 import WorkCenterDashboard from "@/pages/dashboards/WorkCenterDashboard";
 import SalespersonDashboard from "@/pages/dashboards/SalespersonDashboard";
 import { Loader2 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 function CustomerProtectedRoute({ component: Component }: { component: () => JSX.Element }): JSX.Element {
   const { user, isLoading } = useAuth();
@@ -77,25 +77,44 @@ function CustomerProtectedRoute({ component: Component }: { component: () => JSX
 function EmployeeProtectedRoute({ component: Component }: { component: () => JSX.Element }): JSX.Element {
   const { user, isLoading } = useAuth();
   const [, setLocation] = useLocation();
+  const [isSalesperson, setIsSalesperson] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (!isLoading && !user) {
-      setLocation('/employee-login');
-      return;
-    }
-    
-    if (!isLoading && user) {
-      const hasEmployeeRole = user.roles?.some((role: any) => 
-        role.name === "super_admin" || role.name === "zone_admin"
-      );
-      
-      if (!hasEmployeeRole) {
-        setLocation('/login');
+    const checkSalesperson = async () => {
+      if (!isLoading && user) {
+        const hasEmployeeRole = user.roles?.some((role: any) => 
+          role.name === "super_admin" || role.name === "zone_admin"
+        );
+        
+        if (hasEmployeeRole) {
+          setIsSalesperson(true);
+          return;
+        }
+
+        try {
+          const response = await fetch('/api/admin/salespeople/by-user', {
+            credentials: 'include',
+          });
+          
+          if (response.ok) {
+            setIsSalesperson(true);
+          } else {
+            setIsSalesperson(false);
+            setLocation('/login');
+          }
+        } catch {
+          setIsSalesperson(false);
+          setLocation('/login');
+        }
+      } else if (!isLoading && !user) {
+        setLocation('/employee-login');
       }
-    }
+    };
+
+    checkSalesperson();
   }, [user, isLoading, setLocation]);
 
-  if (isLoading) {
+  if (isLoading || isSalesperson === null) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -103,15 +122,7 @@ function EmployeeProtectedRoute({ component: Component }: { component: () => JSX
     );
   }
 
-  if (!user) {
-    return <></>;
-  }
-
-  const hasEmployeeRole = user.roles?.some((role: any) => 
-    role.name === "super_admin" || role.name === "zone_admin"
-  );
-  
-  if (!hasEmployeeRole) {
+  if (!user || !isSalesperson) {
     return <></>;
   }
 
@@ -190,6 +201,7 @@ function AppLayout() {
   const publicRoutes = ['/login', '/register', '/verify-email', '/employee-login'];
   const isPublicRoute = publicRoutes.includes(location);
   const isAdminRoute = location.startsWith('/admin');
+  const isEmployeeDashboard = location.startsWith('/dashboard/');
 
   if (isPublicRoute) {
     return <Router />;
@@ -197,6 +209,14 @@ function AppLayout() {
 
   if (isAdminRoute) {
     return <AdminLayout />;
+  }
+
+  if (isEmployeeDashboard) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Router />
+      </div>
+    );
   }
 
   const style = {
