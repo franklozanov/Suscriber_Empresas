@@ -356,6 +356,22 @@ export default function ClientsManagement() {
                     </Select>
                   </div>
                   <div className="space-y-2">
+                    <Label htmlFor="edit-status">Estado de la Cuenta</Label>
+                    <Select
+                      value={selectedClient.status || "activo"}
+                      onValueChange={(value) => setSelectedClient({ ...selectedClient, status: value })}
+                    >
+                      <SelectTrigger data-testid="select-edit-status">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="activo">Activo</SelectItem>
+                        <SelectItem value="bloqueado">Bloqueado</SelectItem>
+                        <SelectItem value="inactivo">Inactivo</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2 col-span-2">
                     <Label htmlFor="edit-timeout">Tiempo de Inactividad (minutos)</Label>
                     <Input
                       id="edit-timeout"
