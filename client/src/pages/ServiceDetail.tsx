@@ -40,7 +40,7 @@ export default function ServiceDetail() {
   });
 
   // Filter subscriptions for current service
-  const subscriptions = allSubscriptions.filter(sub => (sub as any).service_id === serviceId);
+  const subscriptions = allSubscriptions.filter(sub => sub.serviceId === serviceId);
 
   // Process payment mutation
   const processPaymentMutation = useMutation({

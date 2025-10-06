@@ -43,13 +43,13 @@ export default function PaymentCheckout() {
   });
 
   const { data: service, isLoading: serviceLoading } = useQuery<Service>({
-    queryKey: ["/api/services", (subscription as any)?.service_id],
+    queryKey: ["/api/services", subscription?.serviceId],
     queryFn: async () => {
-      const res = await fetch(`/api/services/${(subscription as any)?.service_id}`);
+      const res = await fetch(`/api/services/${subscription?.serviceId}`);
       if (!res.ok) throw new Error("Servicio no encontrado");
       return res.json();
     },
-    enabled: !!(subscription as any)?.service_id,
+    enabled: !!subscription?.serviceId,
   });
 
   const { data: paymentMethods = [] } = useQuery<PaymentMethod[]>({
@@ -181,7 +181,7 @@ export default function PaymentCheckout() {
   };
 
   const handleBackToService = () => {
-    setLocation(`/service/${(subscription as any).service_id}`);
+    setLocation(`/service/${subscription?.serviceId}`);
   };
 
   const handleCancelPayment = async () => {

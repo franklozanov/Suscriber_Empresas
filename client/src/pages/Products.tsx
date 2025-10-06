@@ -96,7 +96,7 @@ export default function Products() {
   const subscribedServiceIds = new Set(
     subscriptions
       .filter(sub => sub.status === "active" || sub.status === "inactive")
-      .map(sub => (sub as any).service_id)
+      .map(sub => sub.serviceId)
   );
 
   const subscribedServices = services.filter(s => subscribedServiceIds.has(s.id));
@@ -129,7 +129,7 @@ export default function Products() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
               {inactiveSubscriptions.map((subscription) => {
-                const service = services.find(s => s.id === (subscription as any).service_id);
+                const service = services.find(s => s.id === subscription.serviceId);
                 if (!service) return null;
                 return (
                   <ProductCard
@@ -163,7 +163,7 @@ export default function Products() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
               {activeSubscriptions.map((subscription) => {
-                const service = services.find(s => s.id === (subscription as any).service_id);
+                const service = services.find(s => s.id === subscription.serviceId);
                 if (!service) return null;
                 return (
                   <ProductCard
