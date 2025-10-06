@@ -529,7 +529,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         createdAt: sub.createdAt,
       }));
 
-      const today = new Date();
       const next30Days = new Date();
       next30Days.setDate(today.getDate() + 30);
 
