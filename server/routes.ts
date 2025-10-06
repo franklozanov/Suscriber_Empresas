@@ -685,7 +685,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const { id } = req.params;
-      const client = await storage.getUserById(id);
+      const client = await storage.getUser(id);
       
       if (!client) {
         return res.status(404).json({ error: "Cliente no encontrado" });
@@ -737,7 +737,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const { id } = req.params;
-      const client = await storage.getUserById(id);
+      const client = await storage.getUser(id);
       
       if (!client) {
         return res.status(404).json({ error: "Cliente no encontrado" });
@@ -764,7 +764,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             service.name,
             subscription.subscriptionCode,
             pendingAmount.toString(),
-            subscription.nextPaymentDate,
+            new Date(subscription.nextPaymentDate).toISOString(),
             cutoffDate.toISOString()
           );
           remindersSent++;
