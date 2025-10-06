@@ -35,6 +35,7 @@ export default function UsersManagement() {
 
   const { data: users, isLoading } = useQuery<User[]>({
     queryKey: ["/api/admin/users"],
+    select: (users) => users.filter(u => u.role === "admin"),
   });
 
   const updateUserMutation = useMutation({

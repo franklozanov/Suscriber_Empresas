@@ -86,7 +86,7 @@ export default function ClientsManagement() {
   const handleSaveEdit = () => {
     if (!selectedClient) return;
 
-    const { id, password, emailVerified, createdAt, ...updates } = selectedClient;
+    const { id, password, createdAt, ...updates } = selectedClient;
     updateClientMutation.mutate({ id: selectedClient.id, updates });
   };
 
@@ -136,6 +136,7 @@ export default function ClientsManagement() {
                   <TableHead>Documento</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Teléfono</TableHead>
+                  <TableHead>Estado</TableHead>
                   <TableHead>Consentimientos</TableHead>
                   <TableHead className="text-right">Acciones</TableHead>
                 </TableRow>
@@ -143,7 +144,7 @@ export default function ClientsManagement() {
               <TableBody>
                 {filteredClients.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                       No se encontraron clientes
                     </TableCell>
                   </TableRow>
@@ -157,8 +158,26 @@ export default function ClientsManagement() {
                           <span>{client.documentNumber}</span>
                         </div>
                       </TableCell>
-                      <TableCell>{client.email}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span>{client.email}</span>
+                          {client.emailVerified ? (
+                            <Badge variant="outline" className="text-xs w-fit mt-1">
+                              Verificado
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="text-xs w-fit mt-1">
+                              Sin verificar
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell>{client.phone}</TableCell>
+                      <TableCell>
+                        <Badge variant={client.role === "admin" ? "default" : "secondary"}>
+                          {client.role === "admin" ? "Admin" : "Cliente"}
+                        </Badge>
+                      </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
                           {client.whatsappConsent && (
@@ -207,72 +226,131 @@ export default function ClientsManagement() {
 
       {/* Edit Client Dialog */}
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Editar Cliente</DialogTitle>
             <DialogDescription>
-              Modifica la información del cliente
+              Modifica la información del cliente y sus configuraciones
             </DialogDescription>
           </DialogHeader>
           {selectedClient && (
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="edit-fullName">Nombre Completo *</Label>
-                <Input
-                  id="edit-fullName"
-                  value={selectedClient.fullName}
-                  onChange={(e) => setSelectedClient({ ...selectedClient, fullName: e.target.value })}
-                  data-testid="input-edit-fullname"
-                />
+            <div className="space-y-6">
+              {/* Información Personal */}
+              <div>
+                <h3 className="text-sm font-semibold mb-3 text-muted-foreground">Información Personal</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-fullName">Nombre Completo *</Label>
+                    <Input
+                      id="edit-fullName"
+                      value={selectedClient.fullName}
+                      onChange={(e) => setSelectedClient({ ...selectedClient, fullName: e.target.value })}
+                      data-testid="input-edit-fullname"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-email">Email *</Label>
+                    <Input
+                      id="edit-email"
+                      type="email"
+                      value={selectedClient.email}
+                      onChange={(e) => setSelectedClient({ ...selectedClient, email: e.target.value })}
+                      data-testid="input-edit-email"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-documentType">Tipo de Documento *</Label>
+                    <Select
+                      value={selectedClient.documentType}
+                      onValueChange={(value) => setSelectedClient({ ...selectedClient, documentType: value })}
+                    >
+                      <SelectTrigger data-testid="select-edit-document-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="CC">Cédula de Ciudadanía (CC)</SelectItem>
+                        <SelectItem value="CE">Cédula de Extranjería (CE)</SelectItem>
+                        <SelectItem value="NIT">NIT</SelectItem>
+                        <SelectItem value="PA">Pasaporte (PA)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-documentNumber">Número de Documento *</Label>
+                    <Input
+                      id="edit-documentNumber"
+                      value={selectedClient.documentNumber}
+                      onChange={(e) => setSelectedClient({ ...selectedClient, documentNumber: e.target.value })}
+                      data-testid="input-edit-document-number"
+                    />
+                  </div>
+                  <div className="space-y-2 col-span-2">
+                    <Label htmlFor="edit-phone">Teléfono *</Label>
+                    <Input
+                      id="edit-phone"
+                      value={selectedClient.phone}
+                      onChange={(e) => setSelectedClient({ ...selectedClient, phone: e.target.value })}
+                      data-testid="input-edit-phone"
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-email">Email *</Label>
-                <Input
-                  id="edit-email"
-                  type="email"
-                  value={selectedClient.email}
-                  onChange={(e) => setSelectedClient({ ...selectedClient, email: e.target.value })}
-                  data-testid="input-edit-email"
-                />
+
+              {/* Configuración de Cuenta */}
+              <div className="border-t pt-4">
+                <h3 className="text-sm font-semibold mb-3 text-muted-foreground">Configuración de Cuenta</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-role">Rol del Usuario</Label>
+                    <Select
+                      value={selectedClient.role}
+                      onValueChange={(value) => setSelectedClient({ ...selectedClient, role: value })}
+                    >
+                      <SelectTrigger data-testid="select-edit-role">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="user">Cliente</SelectItem>
+                        <SelectItem value="admin">Administrador</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-timeout">Tiempo de Inactividad (minutos)</Label>
+                    <Input
+                      id="edit-timeout"
+                      type="number"
+                      min="5"
+                      max="120"
+                      value={selectedClient.inactivityTimeout || 30}
+                      onChange={(e) => setSelectedClient({ ...selectedClient, inactivityTimeout: parseInt(e.target.value) || 30 })}
+                      data-testid="input-edit-timeout"
+                    />
+                  </div>
+                  <div className="space-y-2 col-span-2">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedClient.emailVerified}
+                        onChange={(e) => setSelectedClient({ ...selectedClient, emailVerified: e.target.checked })}
+                        className="h-4 w-4"
+                        data-testid="checkbox-edit-email-verified"
+                      />
+                      <span className="text-sm">
+                        <span className="font-medium">Email Verificado</span>
+                        <span className="text-muted-foreground ml-2">
+                          Marcar como verificado sin requerir confirmación del cliente
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-documentType">Tipo de Documento *</Label>
-                <Select
-                  value={selectedClient.documentType}
-                  onValueChange={(value) => setSelectedClient({ ...selectedClient, documentType: value })}
-                >
-                  <SelectTrigger data-testid="select-edit-document-type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="CC">Cédula de Ciudadanía (CC)</SelectItem>
-                    <SelectItem value="CE">Cédula de Extranjería (CE)</SelectItem>
-                    <SelectItem value="NIT">NIT</SelectItem>
-                    <SelectItem value="PA">Pasaporte (PA)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-documentNumber">Número de Documento *</Label>
-                <Input
-                  id="edit-documentNumber"
-                  value={selectedClient.documentNumber}
-                  onChange={(e) => setSelectedClient({ ...selectedClient, documentNumber: e.target.value })}
-                  data-testid="input-edit-document-number"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-phone">Teléfono *</Label>
-                <Input
-                  id="edit-phone"
-                  value={selectedClient.phone}
-                  onChange={(e) => setSelectedClient({ ...selectedClient, phone: e.target.value })}
-                  data-testid="input-edit-phone"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Consentimientos</Label>
-                <div className="flex gap-4 pt-2">
+
+              {/* Consentimientos */}
+              <div className="border-t pt-4">
+                <h3 className="text-sm font-semibold mb-3 text-muted-foreground">Consentimientos de Comunicación</h3>
+                <div className="space-y-3">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
@@ -281,7 +359,10 @@ export default function ClientsManagement() {
                       className="h-4 w-4"
                       data-testid="checkbox-edit-whatsapp"
                     />
-                    <span className="text-sm">WhatsApp</span>
+                    <span className="text-sm">
+                      <span className="font-medium">WhatsApp</span>
+                      <span className="text-muted-foreground ml-2">Recibir notificaciones por WhatsApp</span>
+                    </span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -291,13 +372,16 @@ export default function ClientsManagement() {
                       className="h-4 w-4"
                       data-testid="checkbox-edit-email-consent"
                     />
-                    <span className="text-sm">Email</span>
+                    <span className="text-sm">
+                      <span className="font-medium">Email</span>
+                      <span className="text-muted-foreground ml-2">Recibir notificaciones por correo electrónico</span>
+                    </span>
                   </label>
                 </div>
               </div>
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="border-t pt-4">
             <Button
               variant="outline"
               onClick={() => {
@@ -319,7 +403,7 @@ export default function ClientsManagement() {
                   Guardando...
                 </>
               ) : (
-                "Guardar"
+                "Guardar Cambios"
               )}
             </Button>
           </DialogFooter>
