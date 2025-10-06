@@ -385,7 +385,7 @@ export async function sendPaymentReminderEmail(
   nextPaymentDate: string,
   cutoffDate: string,
   amount: string,
-  subscriptionId: number
+  subscriptionId: string
 ) {
   const paymentUrl = `${APP_URL}/payment/${subscriptionId}`;
   

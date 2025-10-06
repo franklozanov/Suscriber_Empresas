@@ -59,6 +59,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         email: validatedData.email,
         password: hashedPassword,
         role: validatedData.role || "user",
+        status: validatedData.status || "activo",
         whatsappConsent: validatedData.whatsappConsent,
         emailConsent: validatedData.emailConsent,
       });
@@ -610,6 +611,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.body.fullName !== undefined) updates.fullName = req.body.fullName;
       if (req.body.phone !== undefined) updates.phone = req.body.phone;
       if (req.body.role !== undefined) updates.role = req.body.role;
+      if (req.body.status !== undefined) updates.status = req.body.status;
+      if (req.body.documentType !== undefined) updates.documentType = req.body.documentType;
+      if (req.body.documentNumber !== undefined) updates.documentNumber = req.body.documentNumber;
+      if (req.body.email !== undefined) updates.email = req.body.email;
+      if (req.body.emailVerified !== undefined) updates.emailVerified = req.body.emailVerified;
+      if (req.body.whatsappConsent !== undefined) updates.whatsappConsent = req.body.whatsappConsent;
+      if (req.body.emailConsent !== undefined) updates.emailConsent = req.body.emailConsent;
+      if (req.body.inactivityTimeout !== undefined) updates.inactivityTimeout = req.body.inactivityTimeout;
 
       const updatedUser = await storage.updateUser(id, updates);
       
@@ -1569,7 +1578,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             nextPaymentDate.toISOString(),
             cutoffDate.toISOString(),
             formatCurrency(subscription.totalAmount),
-            parseInt(subscription.id)
+            subscription.id
           );
           
           successCount++;
