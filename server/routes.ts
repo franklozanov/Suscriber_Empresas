@@ -673,6 +673,115 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/admin/clients/:id", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const hasAdminRole = req.user.role === "admin";
+      if (!hasAdminRole) {
+        return res.status(403).json({ error: "No tienes permiso para acceder a esta información" });
+      }
+
+      const { id } = req.params;
+      const client = await storage.getUserById(id);
+      
+      if (!client) {
+        return res.status(404).json({ error: "Cliente no encontrado" });
+      }
+
+      const subscriptions = await storage.getSubscriptionsByUserId(id);
+      const activeSubscriptions = subscriptions.filter(sub => sub.status === "active");
+      const completedSubscriptions = subscriptions.filter(sub => sub.status === "completed");
+      const cancelledSubscriptions = subscriptions.filter(sub => sub.status === "cancelled");
+      
+      const totalPendingBalance = activeSubscriptions.reduce((sum, sub) => {
+        const total = parseFloat(sub.totalAmount);
+        const paid = parseFloat(sub.paidAmount);
+        return sum + (total - paid);
+      }, 0);
+
+      const totalPaid = subscriptions.reduce((sum, sub) => {
+        return sum + parseFloat(sub.paidAmount);
+      }, 0);
+
+      const { password, ...clientWithoutPassword } = client;
+      
+      res.json({
+        ...clientWithoutPassword,
+        statistics: {
+          activeSubscriptions: activeSubscriptions.length,
+          completedSubscriptions: completedSubscriptions.length,
+          cancelledSubscriptions: cancelledSubscriptions.length,
+          totalSubscriptions: subscriptions.length,
+          totalPendingBalance: totalPendingBalance.toFixed(2),
+          totalPaid: totalPaid.toFixed(2),
+        }
+      });
+    } catch (error: any) {
+      console.error("Get client error:", error);
+      res.status(500).json({ error: error.message || "Error al obtener información del cliente" });
+    }
+  });
+
+  app.post("/api/admin/clients/:id/send-reminder", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const hasAdminRole = req.user.role === "admin";
+      if (!hasAdminRole) {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const { id } = req.params;
+      const client = await storage.getUserById(id);
+      
+      if (!client) {
+        return res.status(404).json({ error: "Cliente no encontrado" });
+      }
+
+      const subscriptions = await storage.getSubscriptionsByUserId(id);
+      const activeSubscriptions = subscriptions.filter(sub => sub.status === "active");
+
+      if (activeSubscriptions.length === 0) {
+        return res.status(400).json({ error: "El cliente no tiene suscripciones activas" });
+      }
+
+      let remindersSent = 0;
+      for (const subscription of activeSubscriptions) {
+        const service = await storage.getServiceById(subscription.serviceId);
+        if (service) {
+          const pendingAmount = parseFloat(subscription.totalAmount) - parseFloat(subscription.paidAmount);
+          const cutoffDate = new Date(subscription.nextPaymentDate);
+          cutoffDate.setDate(cutoffDate.getDate() + (service.gracePeriodDays || 3));
+
+          await sendPaymentReminderEmail(
+            client.email,
+            client.fullName,
+            service.name,
+            subscription.subscriptionCode,
+            pendingAmount.toString(),
+            subscription.nextPaymentDate,
+            cutoffDate.toISOString()
+          );
+          remindersSent++;
+        }
+      }
+
+      res.json({ 
+        success: true, 
+        message: `Se enviaron ${remindersSent} recordatorio(s) de pago`,
+        remindersSent 
+      });
+    } catch (error: any) {
+      console.error("Send reminder error:", error);
+      res.status(500).json({ error: error.message || "Error al enviar recordatorio de pago" });
+    }
+  });
+
   // Services routes
   app.get("/api/services", async (req, res) => {
     try {
