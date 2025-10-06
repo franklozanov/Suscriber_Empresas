@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertServiceSchema, insertSubscriptionSchema, updateSubscriptionSchema, processPaymentSchema, insertPaymentMethodSchema, insertUserSchema, loginSchema } from "@shared/schema";
+import { insertServiceSchema, insertSubscriptionSchema, updateSubscriptionSchema, processPaymentSchema, insertPaymentMethodSchema, insertUserSchema, loginSchema, type User } from "@shared/schema";
 import { authenticateUser, generateToken, requireAnyPermission, type AuthRequest } from "./middleware/authMiddleware";
 import bcrypt from "bcrypt";
 import { nanoid } from "nanoid";
@@ -711,6 +711,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       const statusCode = error.message?.includes("not found") ? 404 : 400;
       res.status(statusCode).json({ error: error.message || "Invalid payment data" });
+    }
+  });
+
+  // Admin manual payment endpoint
+  app.post("/api/admin/payments/manual", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const { adminManualPaymentSchema } = await import("@shared/schema");
+      const validatedData = adminManualPaymentSchema.parse(req.body);
+      
+      const paymentDate = validatedData.paymentDate ? new Date(validatedData.paymentDate) : undefined;
+      
+      const result = await storage.processManualPayment(
+        validatedData.subscriptionId,
+        validatedData.amount,
+        validatedData.paymentMethod,
+        paymentDate,
+        validatedData.transactionId
+      );
+      
+      res.status(201).json(result);
+    } catch (error: any) {
+      const statusCode = error.message?.includes("not found") ? 404 : 400;
+      res.status(statusCode).json({ error: error.message || "Error al procesar pago manual" });
     }
   });
 

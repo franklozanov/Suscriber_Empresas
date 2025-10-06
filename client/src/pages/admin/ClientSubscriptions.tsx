@@ -1,9 +1,29 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useRoute, useLocation } from "wouter";
+import { queryClient } from "@/lib/queryClient";
 import { User, Subscription, Service, Payment } from "@shared/schema";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { ArrowLeft, Loader2, DollarSign } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -18,7 +38,17 @@ import { Progress } from "@/components/ui/progress";
 export default function ClientSubscriptions() {
   const [, params] = useRoute("/admin/clients/:id/subscriptions");
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const userId = params?.id;
+
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [selectedSubscription, setSelectedSubscription] = useState<Subscription | null>(null);
+  const [paymentData, setPaymentData] = useState({
+    amount: "",
+    paymentMethod: "transferencia",
+    paymentDate: "",
+    transactionId: "",
+  });
 
   const { data: client, isLoading: clientLoading } = useQuery<User>({
     queryKey: ["/api/users", userId],
@@ -33,6 +63,74 @@ export default function ClientSubscriptions() {
   const { data: services = [] } = useQuery<Service[]>({
     queryKey: ["/api/services"],
   });
+
+  const processManualPaymentMutation = useMutation({
+    mutationFn: async (data: {
+      subscriptionId: string;
+      amount: string;
+      paymentMethod: string;
+      paymentDate?: string;
+      transactionId?: string;
+    }) => {
+      const response = await fetch("/api/admin/payments/manual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(error || "Error al procesar pago");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/admin/subscriptions/user/${userId}`] });
+      toast({
+        title: "Pago registrado",
+        description: "El pago manual se ha registrado correctamente",
+      });
+      setPaymentDialogOpen(false);
+      setSelectedSubscription(null);
+      setPaymentData({
+        amount: "",
+        paymentMethod: "transferencia",
+        paymentDate: "",
+        transactionId: "",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al registrar pago",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleOpenPaymentDialog = (subscription: Subscription) => {
+    const remaining = parseFloat(subscription.totalAmount) - parseFloat(subscription.paidAmount);
+    setSelectedSubscription(subscription);
+    setPaymentData({
+      amount: remaining.toString(),
+      paymentMethod: "transferencia",
+      paymentDate: new Date().toISOString().split('T')[0],
+      transactionId: "",
+    });
+    setPaymentDialogOpen(true);
+  };
+
+  const handleProcessManualPayment = () => {
+    if (!selectedSubscription) return;
+
+    processManualPaymentMutation.mutate({
+      subscriptionId: selectedSubscription.id,
+      amount: paymentData.amount,
+      paymentMethod: paymentData.paymentMethod,
+      paymentDate: paymentData.paymentDate || undefined,
+      transactionId: paymentData.transactionId || undefined,
+    });
+  };
 
   const getServiceById = (serviceId: string) => {
     return services.find(s => s.id === serviceId);
@@ -176,9 +274,20 @@ export default function ClientSubscriptions() {
                           <span className="text-sm text-muted-foreground">
                             Próximo pago: {new Date(subscription.nextPaymentDate).toLocaleDateString()}
                           </span>
-                          <Button size="sm" variant="outline" data-testid={`button-view-payments-${subscription.id}`}>
-                            Ver Pagos
-                          </Button>
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={() => handleOpenPaymentDialog(subscription)}
+                              data-testid={`button-register-payment-${subscription.id}`}
+                            >
+                              <DollarSign className="h-4 w-4 mr-1" />
+                              Registrar Pago
+                            </Button>
+                            <Button size="sm" variant="outline" data-testid={`button-view-payments-${subscription.id}`}>
+                              Ver Pagos
+                            </Button>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -189,6 +298,102 @@ export default function ClientSubscriptions() {
           )}
         </CardContent>
       </Card>
+
+      {/* Manual Payment Dialog */}
+      <Dialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Registrar Pago Manual</DialogTitle>
+            <DialogDescription>
+              Registra un pago recibido por transferencia, efectivo u otro método
+            </DialogDescription>
+          </DialogHeader>
+          {selectedSubscription && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Suscripción</Label>
+                <p className="text-sm text-muted-foreground">
+                  {getServiceById(selectedSubscription.serviceId)?.name} - {selectedSubscription.subscriptionCode}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Saldo pendiente: ${(parseFloat(selectedSubscription.totalAmount) - parseFloat(selectedSubscription.paidAmount)).toLocaleString()}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="amount">Monto *</Label>
+                <Input
+                  id="amount"
+                  type="number"
+                  step="0.01"
+                  value={paymentData.amount}
+                  onChange={(e) => setPaymentData({ ...paymentData, amount: e.target.value })}
+                  data-testid="input-payment-amount"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="paymentMethod">Método de Pago *</Label>
+                <Select
+                  value={paymentData.paymentMethod}
+                  onValueChange={(value) => setPaymentData({ ...paymentData, paymentMethod: value })}
+                >
+                  <SelectTrigger data-testid="select-payment-method">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="transferencia">Transferencia</SelectItem>
+                    <SelectItem value="efectivo">Efectivo</SelectItem>
+                    <SelectItem value="cheque">Cheque</SelectItem>
+                    <SelectItem value="consignacion">Consignación</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="paymentDate">Fecha de Pago</Label>
+                <Input
+                  id="paymentDate"
+                  type="date"
+                  value={paymentData.paymentDate}
+                  onChange={(e) => setPaymentData({ ...paymentData, paymentDate: e.target.value })}
+                  data-testid="input-payment-date"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="transactionId">ID de Transacción (opcional)</Label>
+                <Input
+                  id="transactionId"
+                  value={paymentData.transactionId}
+                  onChange={(e) => setPaymentData({ ...paymentData, transactionId: e.target.value })}
+                  placeholder="Ej: REF123456"
+                  data-testid="input-transaction-id"
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setPaymentDialogOpen(false)}
+              data-testid="button-cancel-payment"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleProcessManualPayment}
+              disabled={processManualPaymentMutation.isPending || !paymentData.amount}
+              data-testid="button-confirm-payment"
+            >
+              {processManualPaymentMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Procesando...
+                </>
+              ) : (
+                "Registrar Pago"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -68,6 +68,7 @@ export interface IStorage {
   getPaymentsBySubscriptionId(subscriptionId: string): Promise<Payment[]>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   processPayment(subscriptionId: string, amount: string): Promise<{ payment: Payment; subscription: Subscription }>;
+  processManualPayment(subscriptionId: string, amount: string, paymentMethod: string, paymentDate?: Date, transactionId?: string): Promise<{ payment: Payment; subscription: Subscription }>;
   
   // Payment method storage
   getPaymentMethodsByUserId(userId: string): Promise<PaymentMethod[]>;
@@ -387,6 +388,145 @@ export class DatabaseStorage implements IStorage {
         
         // Advance next payment date to next period
         advanceDateByFrequency(nextDate, 1);
+      }
+
+      // Update subscription
+      const [updatedSubscription] = await tx
+        .update(subscriptions)
+        .set({
+          paidAmount: newPaidAmount,
+          paidInstallments: newPaidInstallments,
+          nextPaymentDate: nextDate,
+          status: newStatus,
+        })
+        .where(eq(subscriptions.id, subscriptionId))
+        .returning();
+
+      return { payment, subscription: updatedSubscription };
+    });
+  }
+
+  async processManualPayment(
+    subscriptionId: string, 
+    amount: string, 
+    paymentMethod: string, 
+    paymentDate?: Date, 
+    transactionId?: string
+  ): Promise<{ payment: Payment; subscription: Subscription }> {
+    // Use transaction to ensure atomicity
+    return await db.transaction(async (tx) => {
+      // Get subscription
+      const [subscription] = await tx
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.id, subscriptionId));
+
+      if (!subscription) {
+        throw new Error("Subscription not found");
+      }
+
+      // Validate subscription status
+      if (subscription.status === "completed") {
+        throw new Error("Cannot process payment for completed subscription");
+      }
+
+      // Validate amount
+      const paymentAmount = parseFloat(amount);
+      if (isNaN(paymentAmount) || paymentAmount <= 0) {
+        throw new Error("Payment amount must be greater than zero");
+      }
+
+      const currentPaid = parseFloat(subscription.paidAmount);
+      const totalAmount = parseFloat(subscription.totalAmount);
+      const remainingBalance = totalAmount - currentPaid;
+
+      if (paymentAmount > remainingBalance) {
+        throw new Error(`Payment amount (${paymentAmount}) exceeds remaining balance (${remainingBalance})`);
+      }
+
+      // Create payment with specified method and date
+      const [payment] = await tx
+        .insert(payments)
+        .values({
+          subscriptionId,
+          amount,
+          status: "completed",
+          paymentMethod: paymentMethod,
+          transactionId: transactionId || null,
+          paymentDate: paymentDate || new Date(),
+        })
+        .returning();
+
+      // Calculate new paid amount
+      const newPaidAmountNum = Math.min(
+        Math.round((currentPaid + paymentAmount) * 100) / 100,
+        Math.round(totalAmount * 100) / 100
+      );
+      const newPaidAmount = newPaidAmountNum.toString();
+      
+      // Determine new status
+      const newStatus = newPaidAmountNum >= totalAmount ? "completed" : "active";
+      
+      // Calculate new paidInstallments
+      // For manual payments, use a pragmatic approach:
+      // Calculate theoretical installment value
+      const installmentValue = totalAmount / subscription.totalInstallments;
+      
+      // Count how many installments the new total paid amount covers
+      // Add 0.5% tolerance for rounding errors (e.g., 33.33 vs 33.333...)
+      const tolerance = installmentValue * 0.005;
+      const installmentsCovered = (newPaidAmountNum + tolerance) / installmentValue;
+      
+      // Use floor to get complete installments only
+      const calculatedInstallments = Math.floor(installmentsCovered);
+      
+      // Never decrease installments - use max with current value
+      // If completed, set to total installments
+      // Otherwise cap at total installments
+      let newPaidInstallments;
+      if (newStatus === "completed") {
+        newPaidInstallments = subscription.totalInstallments;
+      } else {
+        newPaidInstallments = Math.min(
+          Math.max(calculatedInstallments, subscription.paidInstallments),
+          subscription.totalInstallments - 1 // Leave at least one installment unpaid if not completed
+        );
+      }
+      
+      // Calculate how many periods to advance the date
+      const installmentsToAdvance = newPaidInstallments - subscription.paidInstallments;
+      
+      // Helper function to advance date by frequency
+      const advanceDateByFrequency = (date: Date, periods: number): void => {
+        if (periods <= 0) return; // Don't advance if no new installments
+        
+        const freq = subscription.frequency.toLowerCase();
+        if (freq === "mensual" || freq === "monthly") {
+          date.setMonth(date.getMonth() + periods);
+        } else if (freq === "quincenal" || freq === "biweekly") {
+          date.setDate(date.getDate() + (periods * 15));
+        } else if (freq === "semanal" || freq === "weekly") {
+          date.setDate(date.getDate() + (periods * 7));
+        } else if (freq === "diaria" || freq === "daily") {
+          date.setDate(date.getDate() + periods);
+        } else if (freq === "trimestral" || freq === "quarterly") {
+          date.setMonth(date.getMonth() + (periods * 3));
+        } else if (freq === "semestral" || freq === "semiannually") {
+          date.setMonth(date.getMonth() + (periods * 6));
+        } else if (freq === "anual" || freq === "yearly") {
+          date.setFullYear(date.getFullYear() + periods);
+        } else {
+          throw new Error(`Unsupported payment frequency: ${subscription.frequency}`);
+        }
+      };
+      
+      // Calculate next payment date
+      let nextDate = new Date(subscription.nextPaymentDate);
+      if (newStatus === "completed") {
+        nextDate = new Date(payment.paymentDate);
+      } else {
+        // Advance by the number of installments actually credited
+        advanceDateByFrequency(nextDate, installmentsToAdvance);
       }
 
       // Update subscription

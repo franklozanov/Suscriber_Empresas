@@ -122,8 +122,23 @@ export const processPaymentSchema = z.object({
   }, { message: "Amount must be a positive number" }),
 });
 
+export const adminManualPaymentSchema = z.object({
+  subscriptionId: z.string().uuid(),
+  amount: z.string().refine((val) => {
+    const num = parseFloat(val);
+    return !isNaN(num) && num > 0;
+  }, { message: "El monto debe ser un número positivo" }),
+  paymentMethod: z.enum(["transferencia", "efectivo", "cheque", "consignacion"], {
+    errorMap: () => ({ message: "Método de pago inválido" })
+  }),
+  paymentDate: z.string().optional(),
+  transactionId: z.string().optional(),
+  notes: z.string().optional(),
+});
+
 export type InsertPayment = z.infer<typeof insertPaymentSchema>;
 export type ProcessPayment = z.infer<typeof processPaymentSchema>;
+export type AdminManualPayment = z.infer<typeof adminManualPaymentSchema>;
 export type Payment = typeof payments.$inferSelect;
 
 export const paymentMethods = pgTable("payment_methods", {
