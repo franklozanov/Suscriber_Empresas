@@ -1813,6 +1813,108 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Work Centers endpoints
+  app.get("/api/admin/work-centers", authenticateUser, requireAnyPermission(['workcenters:read']), async (req: AuthRequest, res) => {
+    try {
+      const workCentersWithResponsible = await storage.getAllWorkCenters();
+      res.json(workCentersWithResponsible);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener centros de trabajo" });
+    }
+  });
+
+  app.get("/api/admin/work-centers/:id", authenticateUser, requireAnyPermission(['workcenters:read']), async (req: AuthRequest, res) => {
+    try {
+      const workCenter = await storage.getWorkCenterById(req.params.id);
+      if (!workCenter) {
+        return res.status(404).json({ error: "Centro de trabajo no encontrado" });
+      }
+      res.json(workCenter);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener centro de trabajo" });
+    }
+  });
+
+  app.post("/api/admin/work-centers", authenticateUser, requireAnyPermission(['workcenters:create']), async (req: AuthRequest, res) => {
+    try {
+      const { insertWorkCenterSchema } = await import("@shared/schema");
+      const validatedData = insertWorkCenterSchema.parse(req.body);
+      const workCenter = await storage.createWorkCenter({
+        ...validatedData,
+        createdBy: req.user!.id,
+      });
+      res.status(201).json(workCenter);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Error al crear centro de trabajo" });
+    }
+  });
+
+  app.patch("/api/admin/work-centers/:id", authenticateUser, requireAnyPermission(['workcenters:update']), async (req: AuthRequest, res) => {
+    try {
+      const workCenter = await storage.updateWorkCenter(req.params.id, req.body);
+      res.json(workCenter);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Error al actualizar centro de trabajo" });
+    }
+  });
+
+  app.delete("/api/admin/work-centers/:id", authenticateUser, requireAnyPermission(['workcenters:delete']), async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteWorkCenter(req.params.id);
+      res.json({ message: "Centro de trabajo eliminado exitosamente" });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Error al eliminar centro de trabajo" });
+    }
+  });
+
+  // Salespeople endpoints
+  app.get("/api/admin/salespeople", authenticateUser, requireAnyPermission(['salespeople:read']), async (req: AuthRequest, res) => {
+    try {
+      const salespeople = await storage.getAllSalespeople();
+      res.json(salespeople);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener vendedores" });
+    }
+  });
+
+  app.get("/api/admin/salespeople/work-center/:workCenterId", authenticateUser, requireAnyPermission(['salespeople:read']), async (req: AuthRequest, res) => {
+    try {
+      const salespeople = await storage.getSalespersonByWorkCenter(req.params.workCenterId);
+      res.json(salespeople);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener vendedores del centro" });
+    }
+  });
+
+  app.post("/api/admin/salespeople", authenticateUser, requireAnyPermission(['salespeople:create']), async (req: AuthRequest, res) => {
+    try {
+      const { insertSalespersonSchema } = await import("@shared/schema");
+      const validatedData = insertSalespersonSchema.parse(req.body);
+      const salesperson = await storage.createSalesperson(validatedData);
+      res.status(201).json(salesperson);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Error al crear vendedor" });
+    }
+  });
+
+  app.patch("/api/admin/salespeople/:id", authenticateUser, requireAnyPermission(['salespeople:update']), async (req: AuthRequest, res) => {
+    try {
+      const salesperson = await storage.updateSalesperson(req.params.id, req.body);
+      res.json(salesperson);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Error al actualizar vendedor" });
+    }
+  });
+
+  app.delete("/api/admin/salespeople/:id", authenticateUser, requireAnyPermission(['salespeople:delete']), async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteSalesperson(req.params.id);
+      res.json({ message: "Vendedor eliminado exitosamente" });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Error al eliminar vendedor" });
+    }
+  });
+
   app.post("/api/admin/reset-database", async (req, res) => {
     try {
       const { confirmationKey } = req.body;
