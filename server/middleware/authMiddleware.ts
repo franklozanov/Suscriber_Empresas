@@ -157,6 +157,14 @@ export async function authenticateUser(
 
     const payload = verifyToken(token);
 
+    const activeSession = await storage.getActiveSession(token);
+    if (!activeSession || !activeSession.isValid) {
+      return res.status(401).json({ 
+        error: 'Sesión inválida o revocada',
+        sessionInvalidated: true
+      });
+    }
+
     const user = await storage.getUser(payload.userId);
     
     if (!user) {
@@ -176,6 +184,8 @@ export async function authenticateUser(
       roles: userRolesList,
       permissions: userPermissionsList,
     };
+
+    await storage.updateSessionActivity(token);
 
     next();
   } catch (error) {

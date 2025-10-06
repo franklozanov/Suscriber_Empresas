@@ -302,14 +302,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/auth/logout", (req, res) => {
-    res.clearCookie('auth_token', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-    });
-    res.json({ message: "Sesión cerrada exitosamente" });
+  app.post("/api/auth/logout", async (req, res) => {
+    try {
+      const token = req.cookies?.auth_token;
+      
+      if (token) {
+        await storage.invalidateSession(token);
+      }
+      
+      res.clearCookie('auth_token', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+      });
+      
+      res.json({ message: "Sesión cerrada exitosamente" });
+    } catch (error: any) {
+      console.error("Logout error:", error);
+      res.clearCookie('auth_token', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+      });
+      res.json({ message: "Sesión cerrada exitosamente" });
+    }
   });
 
   app.patch("/api/auth/inactivity-timeout", authenticateUser, async (req: AuthRequest, res) => {
