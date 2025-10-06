@@ -34,6 +34,15 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
+interface ClientSummary {
+  userId: string;
+  fullName: string;
+  email: string;
+  status: string;
+  activeSubscriptionsCount: number;
+  totalPendingBalance: string;
+}
+
 export default function ClientsManagement() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -44,6 +53,10 @@ export default function ClientsManagement() {
   const { data: clients = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/admin/users"],
     select: (users) => users.filter(u => u.role === "user"),
+  });
+
+  const { data: clientsSummary = [] } = useQuery<ClientSummary[]>({
+    queryKey: ["/api/admin/clients/summary"],
   });
 
   const updateClientMutation = useMutation({
@@ -88,6 +101,36 @@ export default function ClientsManagement() {
 
     const { id, password, createdAt, ...updates } = selectedClient;
     updateClientMutation.mutate({ id: selectedClient.id, updates });
+  };
+
+  const getClientSummary = (userId: string) => {
+    return clientsSummary.find(summary => summary.userId === userId);
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "activo":
+        return "default";
+      case "bloqueado":
+        return "destructive";
+      case "inactivo":
+        return "secondary";
+      default:
+        return "secondary";
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case "activo":
+        return "Activo";
+      case "bloqueado":
+        return "Bloqueado";
+      case "inactivo":
+        return "Inactivo";
+      default:
+        return status;
+    }
   };
 
   const filteredClients = clients.filter(
@@ -135,9 +178,9 @@ export default function ClientsManagement() {
                   <TableHead>Nombre Completo</TableHead>
                   <TableHead>Documento</TableHead>
                   <TableHead>Email</TableHead>
-                  <TableHead>Teléfono</TableHead>
                   <TableHead>Estado</TableHead>
-                  <TableHead>Consentimientos</TableHead>
+                  <TableHead>Suscripciones</TableHead>
+                  <TableHead>Saldo Pendiente</TableHead>
                   <TableHead className="text-right">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
@@ -149,74 +192,71 @@ export default function ClientsManagement() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredClients.map((client) => (
-                    <TableRow key={client.id} data-testid={`row-client-${client.id}`}>
-                      <TableCell className="font-medium">{client.fullName}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span className="text-xs text-muted-foreground">{client.documentType}</span>
-                          <span>{client.documentNumber}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span>{client.email}</span>
-                          {client.emailVerified ? (
-                            <Badge variant="outline" className="text-xs w-fit mt-1">
-                              Verificado
+                  filteredClients.map((client) => {
+                    const summary = getClientSummary(client.id);
+                    return (
+                      <TableRow key={client.id} data-testid={`row-client-${client.id}`}>
+                        <TableCell className="font-medium">{client.fullName}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span className="text-xs text-muted-foreground">{client.documentType}</span>
+                            <span>{client.documentNumber}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span>{client.email}</span>
+                            {client.emailVerified ? (
+                              <Badge variant="outline" className="text-xs w-fit mt-1">
+                                Verificado
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary" className="text-xs w-fit mt-1">
+                                Sin verificar
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={getStatusColor(client.status || "activo")}>
+                            {getStatusLabel(client.status || "activo")}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" data-testid={`text-subscriptions-${client.id}`}>
+                              {summary?.activeSubscriptionsCount || 0} activa{(summary?.activeSubscriptionsCount || 0) !== 1 ? 's' : ''}
                             </Badge>
-                          ) : (
-                            <Badge variant="secondary" className="text-xs w-fit mt-1">
-                              Sin verificar
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>{client.phone}</TableCell>
-                      <TableCell>
-                        <Badge variant={client.role === "admin" ? "default" : "secondary"}>
-                          {client.role === "admin" ? "Admin" : "Cliente"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {client.whatsappConsent && (
-                            <Badge variant="secondary" className="text-xs">
-                              WhatsApp
-                            </Badge>
-                          )}
-                          {client.emailConsent && (
-                            <Badge variant="secondary" className="text-xs">
-                              Email
-                            </Badge>
-                          )}
-                          {!client.whatsappConsent && !client.emailConsent && (
-                            <span className="text-xs text-muted-foreground">Ninguno</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleEdit(client)}
-                            data-testid={`button-edit-client-${client.id}`}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setLocation(`/admin/clients/${client.id}/subscriptions`)}
-                            data-testid={`button-view-subscriptions-${client.id}`}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <span className="font-medium" data-testid={`text-balance-${client.id}`}>
+                            ${parseFloat(summary?.totalPendingBalance || "0").toLocaleString()}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleEdit(client)}
+                              data-testid={`button-edit-client-${client.id}`}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setLocation(`/admin/clients/${client.id}/subscriptions`)}
+                              data-testid={`button-view-subscriptions-${client.id}`}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
                 )}
               </TableBody>
             </Table>
