@@ -30,7 +30,7 @@ The UI features a collapsible sidebar navigation. Service detail pages display a
 
 ## Technical Implementations
 
-The platform includes a complete payment processing flow with installment payments, full balance payment options, and automatic recalculation of payment dates. Subscription creation features auto-generated codes, frequency handling (Mensual, Semanal, Quincenal), and initial payment selection with corrected installment logic where the initial payment is mandatory and counts as the first installment. Registration forms support Colombian identity document types and consent preferences. Resend is configured for email delivery, with development mode restrictions.
+The platform includes a complete payment processing flow with installment payments, full balance payment options, and automatic recalculation of payment dates. Subscription creation features auto-generated codes, frequency handling (Diaria, Semanal, Quincenal, Mensual, Trimestral, Semestral, Anual), and initial payment selection with corrected installment logic where the initial payment is mandatory and counts as the first installment. Registration forms support Colombian identity document types and consent preferences. Resend is configured for email delivery, with development mode restrictions.
 
 ### Payment Checkout System
 *   **Dedicated Payment Page:** `/payment/:subscriptionId` route for processing individual installment payments

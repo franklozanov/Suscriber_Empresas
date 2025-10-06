@@ -346,9 +346,13 @@ export default function ServicesManagement() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="Mensual">Mensual</SelectItem>
+                      <SelectItem value="Diaria">Diaria</SelectItem>
                       <SelectItem value="Semanal">Semanal</SelectItem>
                       <SelectItem value="Quincenal">Quincenal</SelectItem>
+                      <SelectItem value="Mensual">Mensual</SelectItem>
+                      <SelectItem value="Trimestral">Trimestral</SelectItem>
+                      <SelectItem value="Semestral">Semestral</SelectItem>
+                      <SelectItem value="Anual">Anual</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -481,9 +485,13 @@ export default function ServicesManagement() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Mensual">Mensual</SelectItem>
+                        <SelectItem value="Diaria">Diaria</SelectItem>
                         <SelectItem value="Semanal">Semanal</SelectItem>
                         <SelectItem value="Quincenal">Quincenal</SelectItem>
+                        <SelectItem value="Mensual">Mensual</SelectItem>
+                        <SelectItem value="Trimestral">Trimestral</SelectItem>
+                        <SelectItem value="Semestral">Semestral</SelectItem>
+                        <SelectItem value="Anual">Anual</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
