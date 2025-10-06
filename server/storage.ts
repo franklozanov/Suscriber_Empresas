@@ -67,6 +67,7 @@ export interface IStorage {
   
   // Subscription methods
   getSubscriptionsByUserId(userId: string): Promise<Subscription[]>;
+  getSubscriptionsWithServiceByUserId(userId: string): Promise<Array<Subscription & { service: Service | null }>>;
   getSubscriptionsByServiceId(serviceId: string): Promise<Subscription[]>;
   getSubscriptionById(id: string): Promise<Subscription | undefined>;
   createSubscription(subscription: InsertSubscription): Promise<Subscription>;
@@ -269,6 +270,23 @@ export class DatabaseStorage implements IStorage {
       .from(subscriptions)
       .where(eq(subscriptions.userId, userId))
       .orderBy(desc(subscriptions.createdAt));
+  }
+
+  async getSubscriptionsWithServiceByUserId(userId: string): Promise<Array<Subscription & { service: Service | null }>> {
+    const results = await db
+      .select({
+        subscription: subscriptions,
+        service: services,
+      })
+      .from(subscriptions)
+      .leftJoin(services, eq(subscriptions.serviceId, services.id))
+      .where(eq(subscriptions.userId, userId))
+      .orderBy(desc(subscriptions.createdAt));
+
+    return results.map(({ subscription, service }) => ({
+      ...subscription,
+      service,
+    }));
   }
 
   async getSubscriptionsByServiceId(serviceId: string): Promise<Subscription[]> {

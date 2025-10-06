@@ -3,6 +3,16 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Check, Calendar } from "lucide-react";
 
+const formatDate = (dateString?: string) => {
+  if (!dateString) return "";
+  return new Intl.DateTimeFormat('es-CO', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'America/Bogota'
+  }).format(new Date(dateString));
+};
+
 interface ProductCardProps {
   id: string;
   code: string;
@@ -14,6 +24,8 @@ interface ProductCardProps {
   isPending?: boolean;
   startDate?: string;
   endDate?: string;
+  nextPaymentDate?: string;
+  cutoffDate?: string;
   includes?: string[];
   onSubscribe?: () => void;
   onViewDetails?: () => void;
@@ -31,6 +43,8 @@ export function ProductCard({
   isPending = false,
   startDate,
   endDate,
+  nextPaymentDate,
+  cutoffDate,
   includes = [],
   onSubscribe,
   onViewDetails,
@@ -86,11 +100,7 @@ export function ProductCard({
                 <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-muted-foreground">Inicio:</span>
                 <span className="font-medium" data-testid={`text-start-date-${id}`}>
-                  {startDate && new Date(startDate).toLocaleDateString('es-CO', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric',
-                  })}
+                  {formatDate(startDate)}
                 </span>
               </div>
             </div>
@@ -99,14 +109,34 @@ export function ProductCard({
                 <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-muted-foreground">Fin:</span>
                 <span className="font-medium" data-testid={`text-end-date-${id}`}>
-                  {endDate && new Date(endDate).toLocaleDateString('es-CO', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric',
-                  })}
+                  {formatDate(endDate)}
                 </span>
               </div>
             </div>
+            
+            {nextPaymentDate && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm pb-2 border-b">
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-chart-2" />
+                  <span className="text-muted-foreground">Próximo Pago:</span>
+                  <span className="font-semibold text-chart-2" data-testid={`text-next-payment-${id}`}>
+                    {formatDate(nextPaymentDate)}
+                  </span>
+                </div>
+              </div>
+            )}
+            
+            {cutoffDate && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm pb-2 border-b">
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-destructive" />
+                  <span className="text-muted-foreground">Fecha de Corte:</span>
+                  <span className="font-semibold text-destructive" data-testid={`text-cutoff-date-${id}`}>
+                    {formatDate(cutoffDate)}
+                  </span>
+                </div>
+              </div>
+            )}
             
             {includes.length > 0 && (
               <div>

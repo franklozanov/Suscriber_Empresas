@@ -633,7 +633,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Usuario no autenticado" });
       }
       
-      const subscriptions = await storage.getSubscriptionsByUserId(req.user.id);
+      const subscriptions = await storage.getSubscriptionsWithServiceByUserId(req.user.id);
       res.json(subscriptions);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch subscriptions" });

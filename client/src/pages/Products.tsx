@@ -128,8 +128,8 @@ export default function Products() {
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
-              {inactiveSubscriptions.map((subscription) => {
-                const service = services.find(s => s.id === subscription.serviceId);
+              {inactiveSubscriptions.map((subscription: any) => {
+                const service = subscription.service || services.find((s: Service) => s.id === subscription.serviceId);
                 if (!service) return null;
                 return (
                   <ProductCard
@@ -141,8 +141,8 @@ export default function Products() {
                     price={parseFloat(service.price)}
                     isSubscribed={false}
                     isPending={true}
-                    startDate={service.startDate ? new Date(service.startDate).toISOString().split('T')[0] : ""}
-                    endDate={service.endDate ? new Date(service.endDate).toISOString().split('T')[0] : ""}
+                    startDate={service.startDate ? new Date(service.startDate).toISOString() : ""}
+                    endDate={service.endDate ? new Date(service.endDate).toISOString() : ""}
                     includes={service.includes}
                     onSubscribe={() => setLocation(`/payment/${subscription.id}`)}
                     subscribeButtonText="Completar pago"
@@ -162,9 +162,19 @@ export default function Products() {
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
-              {activeSubscriptions.map((subscription) => {
-                const service = services.find(s => s.id === subscription.serviceId);
+              {activeSubscriptions.map((subscription: any) => {
+                const service = subscription.service || services.find((s: Service) => s.id === subscription.serviceId);
                 if (!service) return null;
+                
+                const gracePeriodDays = service.gracePeriodDays || 3;
+                let cutoffDate = null;
+                
+                if (subscription.nextPaymentDate) {
+                  const nextPaymentDate = new Date(subscription.nextPaymentDate);
+                  cutoffDate = new Date(nextPaymentDate);
+                  cutoffDate.setDate(cutoffDate.getDate() + gracePeriodDays);
+                }
+                
                 return (
                   <ProductCard
                     key={subscription.id}
@@ -174,8 +184,10 @@ export default function Products() {
                     description={service.description}
                     price={parseFloat(service.price)}
                     isSubscribed={true}
-                    startDate={service.startDate ? new Date(service.startDate).toISOString().split('T')[0] : ""}
-                    endDate={service.endDate ? new Date(service.endDate).toISOString().split('T')[0] : ""}
+                    startDate={service.startDate ? new Date(service.startDate).toISOString() : ""}
+                    endDate={service.endDate ? new Date(service.endDate).toISOString() : ""}
+                    nextPaymentDate={subscription.nextPaymentDate}
+                    cutoffDate={cutoffDate ? cutoffDate.toISOString() : undefined}
                     includes={service.includes}
                     onViewDetails={() => handleViewDetails(service.id)}
                   />
