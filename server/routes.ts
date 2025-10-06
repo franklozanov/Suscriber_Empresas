@@ -573,6 +573,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin route to get subscriptions for any user
+  app.get("/api/admin/subscriptions/user/:userId", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const subscriptions = await storage.getSubscriptionsByUserId(req.params.userId);
+      res.json(subscriptions);
+    } catch (error) {
+      res.status(500).json({ error: "Error al obtener suscripciones" });
+    }
+  });
+
   // Subscriptions routes - PROTECTED: Only return subscriptions for authenticated user
   app.get("/api/subscriptions/my-subscriptions", authenticateUser, async (req: AuthRequest, res) => {
     try {

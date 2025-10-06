@@ -28,6 +28,13 @@ Authentication is based on email/password, with session management using httpOnl
 
 The UI features a collapsible sidebar navigation. Service detail pages display active subscriptions with progress bars for payments and installments. Subscription cards prioritize service name and code, with reduced text sizes for details. The "Mis Suscripciones Activas" section on the Products page displays comprehensive service information. Profile management includes personal info, security tabs (password change, 2FA, session management, account deletion), and notification/communication preferences. A consecutive selection system is integrated for subscription numbering, allowing administrators to configure digit range.
 
+### Admin Portal Features
+*   **User Management:** View, search, and edit all system users (including admins and clients) with role-based filtering
+*   **Service Management:** Complete CRUD operations for services with all parameters (name, code, description, price, payment frequency, installments, dates, includes)
+*   **Client Management:** Dedicated client view with search, edit capabilities, and access to client subscriptions
+*   **Client Subscription View:** Detailed view of all subscriptions for a specific client, showing payment progress, installment status, and subscription details
+*   **Payment Frequencies:** Support for seven frequency options (Diaria, Semanal, Quincenal, Mensual, Trimestral, Semestral, Anual) across all management interfaces
+
 ## Technical Implementations
 
 The platform includes a complete payment processing flow with installment payments, full balance payment options, and automatic recalculation of payment dates. Subscription creation features auto-generated codes, frequency handling (Diaria, Semanal, Quincenal, Mensual, Trimestral, Semestral, Anual), and initial payment selection with corrected installment logic where the initial payment is mandatory and counts as the first installment. Registration forms support Colombian identity document types and consent preferences. Resend is configured for email delivery, with development mode restrictions.

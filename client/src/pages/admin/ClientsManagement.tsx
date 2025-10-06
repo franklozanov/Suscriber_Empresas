@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useLocation } from "wouter";
 import { User } from "@shared/schema";
 import {
   Table,
@@ -35,6 +36,7 @@ import { Badge } from "@/components/ui/badge";
 
 export default function ClientsManagement() {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [searchTerm, setSearchTerm] = useState("");
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [selectedClient, setSelectedClient] = useState<User | null>(null);
@@ -187,6 +189,7 @@ export default function ClientsManagement() {
                           <Button
                             size="sm"
                             variant="ghost"
+                            onClick={() => setLocation(`/admin/clients/${client.id}/subscriptions`)}
                             data-testid={`button-view-subscriptions-${client.id}`}
                           >
                             <Eye className="h-4 w-4" />
