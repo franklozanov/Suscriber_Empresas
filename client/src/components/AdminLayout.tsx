@@ -4,6 +4,7 @@ import { AdminSidebar } from "@/components/AdminSidebar";
 import AdminDashboardPage from "@/pages/admin/AdminDashboardPage";
 import UsersManagement from "@/pages/admin/UsersManagement";
 import ServicesManagement from "@/pages/admin/ServicesManagement";
+import ClientsManagement from "@/pages/admin/ClientsManagement";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
@@ -68,6 +69,9 @@ export function AdminLayout() {
               </Route>
               <Route path="/admin/services">
                 {() => <ProtectedAdminRoute component={ServicesManagement} />}
+              </Route>
+              <Route path="/admin/clients">
+                {() => <ProtectedAdminRoute component={ClientsManagement} />}
               </Route>
               <Route path="/admin/zones">
                 {() => (

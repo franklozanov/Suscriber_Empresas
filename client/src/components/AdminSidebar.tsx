@@ -21,7 +21,8 @@ import {
   FileText,
   LogOut,
   ShieldCheck,
-  Settings
+  Settings,
+  UserCircle
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,11 @@ const adminMenuItems = [
     title: "Servicios",
     url: "/admin/services",
     icon: Package,
+  },
+  {
+    title: "Clientes",
+    url: "/admin/clients",
+    icon: UserCircle,
   },
   {
     title: "Zonas",
