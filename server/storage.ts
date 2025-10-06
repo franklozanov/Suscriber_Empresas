@@ -223,28 +223,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createSubscription(insertSubscription: InsertSubscription): Promise<Subscription> {
-    return await db.transaction(async (tx) => {
-      const [subscription] = await tx
-        .insert(subscriptions)
-        .values(insertSubscription)
-        .returning();
-      
-      const paidAmount = parseFloat(subscription.paidAmount);
-      if (paidAmount > 0 && subscription.paidInstallments > 0) {
-        const initialPayment: InsertPayment = {
-          subscriptionId: subscription.id,
-          amount: subscription.paidAmount,
-          status: "completed",
-          paymentMethod: "initial_payment",
-        };
-        
-        await tx
-          .insert(payments)
-          .values(initialPayment);
-      }
-      
-      return subscription;
-    });
+    const subscriptionData = {
+      ...insertSubscription,
+      paidAmount: "0",
+      paidInstallments: 0,
+      status: "pending"
+    };
+    
+    const [subscription] = await db
+      .insert(subscriptions)
+      .values(subscriptionData)
+      .returning();
+    
+    return subscription;
   }
 
   async updateSubscription(id: string, updates: UpdateSubscription): Promise<Subscription> {

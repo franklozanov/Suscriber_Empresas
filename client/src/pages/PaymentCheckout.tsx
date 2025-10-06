@@ -77,7 +77,8 @@ export default function PaymentCheckout() {
       setProcessingStep("Procesando pago...");
       await new Promise(resolve => setTimeout(resolve, 600));
       
-      await apiRequest("POST", "/api/payments", data);
+      const response = await apiRequest("POST", "/api/payments", data);
+      return await response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/subscriptions", subscriptionId] });
@@ -86,16 +87,7 @@ export default function PaymentCheckout() {
       setIsProcessing(false);
       setProcessingStep("");
     },
-    onError: async (error: Error) => {
-      try {
-        await apiRequest("PATCH", `/api/subscriptions/${subscriptionId}`, {
-          status: "inactive"
-        });
-        queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/my-subscriptions"] });
-      } catch (updateError) {
-        console.error("Error updating subscription status:", updateError);
-      }
-      
+    onError: (error: Error) => {
       setPaymentError(error.message);
       setIsProcessing(false);
       setProcessingStep("");

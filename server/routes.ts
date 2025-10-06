@@ -494,6 +494,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/subscriptions/:id", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const subscription = await storage.getSubscriptionById(req.params.id);
+      if (!subscription) {
+        return res.status(404).json({ error: "Suscripción no encontrada" });
+      }
+
+      if (subscription.userId !== req.user.id && req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para ver esta suscripción" });
+      }
+
+      res.json(subscription);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch subscription" });
+    }
+  });
+
   app.post("/api/subscriptions", authenticateUser, async (req: AuthRequest, res) => {
     try {
       if (!req.user) {
