@@ -1,0 +1,100 @@
+Prompt de Desarrollo: Módulo de Gestión de Centros de Trabajo (Subscription Sales Management Module)
+Necesito un módulo "Centros de Trabajo y Zonas" que funcione como el eje central para la gestión de las ventas de suscripciones a cuotas. Este módulo debe ser una aplicación web de una sola página (React/Angular/HTML con JS y Firestore) que permita la visualización y administración de la jerarquía de ventas, rendimiento y responsabilidades en tiempo real.
+
+1. Estructura de Datos (Firestore)
+El sistema debe manejar tres entidades principales vinculadas al userId del usuario autenticado:
+
+CentrosDeTrabajo (Colección Principal Pública):
+
+nombre: (String, Ej: "Sede Central", "Sucursal Sur").
+
+zona_asignada: (String, Ej: "Zona Metropolitana B").
+
+responsable_id: (String, ID del usuario responsable).
+
+responsable_nombre: (String, Nombre del responsable).
+
+direccion: (String).
+
+estado: (String, Ej: "Activo", "Inactivo").
+
+Vendedores (Colección Pública):
+
+usuario_id: (String, ID del usuario vendedor).
+
+nombre_completo: (String).
+
+centro_id: (String, Referencia al CentrosDeTrabajo al que pertenece).
+
+rol: (String, Ej: "Vendedor Junior", "Supervisor de Zona").
+
+ventas_ultimo_mes: (Number, Campo para cálculos de rendimiento).
+
+Suscripciones (Colección Pública, Solo para Contar Ventas):
+
+vendedor_id: (String, ID del vendedor que realizó la venta).
+
+centro_id: (String, ID del centro de trabajo).
+
+fecha_venta: (Timestamp).
+
+valor_total: (Number).
+
+estado_pago: (String, Ej: "Activa", "Cancelada", "Mora").
+
+2. Requisitos de la Interfaz de Usuario (UI)
+La aplicación debe tener una única vista principal dividida en dos secciones:
+
+A. Panel de Administración de Centros (Izquierda)
+Debe mostrar un listado interactivo de todos los CentrosDeTrabajo con las siguientes columnas:
+
+Columna	Tipo de Dato
+Nombre del Centro	Texto
+Zona Asignada	Texto
+Responsable Principal	Nombre del Usuario (con responsable_nombre)
+Estado	Etiqueta de color (Ej: verde para 'Activo', rojo para 'Inactivo')
+
+Export to Sheets
+Funcionalidad: Al hacer clic en una fila del centro, se deben cargar los detalles y el rendimiento de ese centro en la sección de "Detalle y Gestión" (Derecha).
+
+Acción Rápida: Debe haber un botón "Añadir Nuevo Centro" que abra un modal para crear un nuevo registro en CentrosDeTrabajo.
+
+B. Detalle y Gestión del Centro Seleccionado (Derecha)
+Esta sección debe actualizarse en tiempo real al seleccionar un centro de la lista.
+
+1. Resumen de Desempeño (Tarjetas de Métrica):
+Ventas Totales (Últimos 30 días): Suma de Suscripciones vinculadas al centro_id en ese periodo.
+
+Suscripciones Activas: Conteo de Suscripciones con estado_pago: 'Activa'.
+
+Tasa de Mora: Porcentaje de Suscripciones con estado_pago: 'Mora' respecto al total.
+
+2. Tablas de Detalle:
+a. Vendedores Asignados al Centro:
+Debe listar todos los usuarios en la colección Vendedores que tengan el centro_id del centro seleccionado.
+
+Columna	Dato
+Nombre del Vendedor	nombre_completo
+ID del Vendedor	usuario_id (Mostrar para referencia, es el ID que usan otros usuarios para encontrarlo)
+Ventas (Último Mes)	ventas_ultimo_mes (Campo precalculado/simulado)
+Rol	rol
+Acción	Botón para "Asignar/Reasignar" el vendedor a otro centro (Modal de edición)
+
+Export to Sheets
+b. Gestión de Zonas (Solo para el Responsable del Centro):
+Debe mostrar los detalles completos del centro seleccionado para su edición.
+
+Campos editables para el Nombre del Centro, Zona Asignada, Dirección y Estado.
+
+Menú desplegable para cambiar el Responsable Principal (responsable_id), seleccionando de la lista de usuarios.
+
+Botón "Guardar Cambios" (para actualizar el documento en CentrosDeTrabajo).
+
+3. Requisitos Técnicos y de Datos
+Real-Time Data: Todas las listas y métricas deben actualizarse en tiempo real utilizando onSnapshot de Firestore.
+
+Autenticación y Autorización: El usuario debe iniciar sesión (usando el __initial_auth_token provisto). La visibilidad de los datos será pública (usando la ruta /artifacts/{appId}/public/data/).
+
+Métricas Simples: Inicialmente, los campos de métricas (ventas_ultimo_mes, etc.) pueden ser datos simulados o simples conteos basados en la colección Suscripciones para demostrar la funcionalidad de visualización.
+
+Este prompt cubre la estructura de datos necesaria en Firestore, el diseño de la interfaz para la visualización de la gestión, y las funcionalidades clave que necesitas para administrar tus centros, zonas y responsables.

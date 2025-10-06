@@ -77,6 +77,8 @@ export const subscriptions = pgTable("subscriptions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   serviceId: varchar("service_id").notNull().references(() => services.id, { onDelete: "restrict" }),
+  salespersonId: varchar("salesperson_id"),
+  workCenterId: varchar("work_center_id"),
   subscriptionCode: text("subscription_code").notNull().unique(),
   consecutive: text("consecutive").notNull(),
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
@@ -275,6 +277,7 @@ export const workCenters = pgTable("work_centers", {
   city: text("city").notNull(),
   department: text("department").notNull(),
   phone: text("phone").notNull(),
+  responsibleId: varchar("responsible_id").references(() => users.id),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   createdBy: varchar("created_by").references(() => users.id),
@@ -436,3 +439,23 @@ export const insertActiveSessionSchema = createInsertSchema(activeSessions).omit
 
 export type InsertActiveSession = z.infer<typeof insertActiveSessionSchema>;
 export type ActiveSession = typeof activeSessions.$inferSelect;
+
+export const salespeople = pgTable("salespeople", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  workCenterId: varchar("work_center_id").notNull().references(() => workCenters.id, { onDelete: "restrict" }),
+  role: text("role").notNull().default("Vendedor"),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  userIdIdx: uniqueIndex("salespeople_user_id_idx").on(table.userId),
+}));
+
+export const insertSalespersonSchema = createInsertSchema(salespeople).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  role: z.string().min(3, "El rol debe tener al menos 3 caracteres"),
+});
+
+export type InsertSalesperson = z.infer<typeof insertSalespersonSchema>;
+export type Salesperson = typeof salespeople.$inferSelect;
