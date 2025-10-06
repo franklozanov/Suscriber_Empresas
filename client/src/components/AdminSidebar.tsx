@@ -22,15 +22,35 @@ import {
   LogOut,
   ShieldCheck,
   Settings,
-  UserCircle
+  UserCircle,
+  TrendingUp,
+  Briefcase
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
+const dashboardMenuItems = [
+  {
+    title: "Dashboard Super Admin",
+    url: "/dashboard/super-admin",
+    icon: TrendingUp,
+  },
+  {
+    title: "Dashboard Centro",
+    url: "/dashboard/work-center",
+    icon: Building2,
+  },
+  {
+    title: "Dashboard Vendedor",
+    url: "/dashboard/salesperson",
+    icon: Briefcase,
+  },
+];
+
 const adminMenuItems = [
   {
-    title: "Dashboard",
+    title: "Dashboard Admin",
     url: "/admin/dashboard",
     icon: LayoutDashboard,
   },
@@ -115,6 +135,26 @@ export function AdminSidebar() {
       </SidebarHeader>
       
       <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Dashboards</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {dashboardMenuItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton
+                    onClick={() => setLocation(item.url)}
+                    isActive={location === item.url}
+                    data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+                  >
+                    <item.icon className="h-4 w-4" />
+                    <span>{item.title}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
         <SidebarGroup>
           <SidebarGroupLabel>Administración</SidebarGroupLabel>
           <SidebarGroupContent>

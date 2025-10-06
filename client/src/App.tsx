@@ -184,13 +184,6 @@ function Router() {
       <Route path="/settings" component={ProtectedSettings} />
       <Route path="/payment-methods" component={ProtectedPaymentMethods} />
       <Route path="/payment/:subscriptionId" component={ProtectedPaymentCheckout} />
-      <Route path="/admin/dashboard" component={ProtectedAdminDashboard} />
-      <Route path="/admin/system-config" component={ProtectedSystemConfig} />
-      <Route path="/admin/security" component={ProtectedSecurity} />
-      <Route path="/admin/work-centers" component={ProtectedWorkCenters} />
-      <Route path="/dashboard/super-admin" component={ProtectedSuperAdminDashboard} />
-      <Route path="/dashboard/work-center" component={ProtectedWorkCenterDashboard} />
-      <Route path="/dashboard/salesperson" component={ProtectedSalespersonDashboard} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -207,16 +200,8 @@ function AppLayout() {
     return <Router />;
   }
 
-  if (isAdminRoute) {
+  if (isAdminRoute || isEmployeeDashboard) {
     return <AdminLayout />;
-  }
-
-  if (isEmployeeDashboard) {
-    return (
-      <div className="min-h-screen bg-background">
-        <Router />
-      </div>
-    );
   }
 
   const style = {
