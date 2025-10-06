@@ -81,30 +81,30 @@ export default function Products() {
       subscriptionCode,
       consecutive: data.consecutive,
       totalAmount: selectedProduct.price,
-      paidAmount: "0",
+      paidAmount: data.initialPayment.toString(),
       totalInstallments: data.installments,
-      paidInstallments: 0,
+      paidInstallments: 1,
       nextPaymentDate,
       frequency: selectedProduct.paymentFrequency,
-      status: "pending",
+      status: "active",
     };
 
     createSubscriptionMutation.mutate(newSubscription as InsertSubscription);
   };
 
-  // Get service IDs that have active or pending subscriptions
+  // Get service IDs that have active or inactive subscriptions
   const subscribedServiceIds = new Set(
     subscriptions
-      .filter(sub => sub.status === "active" || sub.status === "pending")
+      .filter(sub => sub.status === "active" || sub.status === "inactive")
       .map(sub => sub.serviceId)
   );
 
   const subscribedServices = services.filter(s => subscribedServiceIds.has(s.id));
   const availableServices = services.filter(s => !subscribedServiceIds.has(s.id));
   
-  // Separate active and pending subscriptions
+  // Separate active and inactive subscriptions
   const activeSubscriptions = subscriptions.filter(sub => sub.status === "active");
-  const pendingSubscriptions = subscriptions.filter(sub => sub.status === "pending");
+  const inactiveSubscriptions = subscriptions.filter(sub => sub.status === "inactive");
 
   const isLoading = servicesLoading || subscriptionsLoading;
 
@@ -119,21 +119,21 @@ export default function Products() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-3 sm:px-4 py-6 sm:py-8">
-        {pendingSubscriptions.length > 0 && (
+        {inactiveSubscriptions.length > 0 && (
           <div className="mb-8 sm:mb-10">
             <div className="flex items-center gap-2 mb-4 sm:mb-6">
-              <h2 className="text-xl sm:text-2xl font-bold">Pendientes de Pago</h2>
+              <h2 className="text-xl sm:text-2xl font-bold">Suscripciones Inactivas</h2>
               <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-orange-500 text-white text-xs sm:text-sm font-medium">
-                {pendingSubscriptions.length}
+                {inactiveSubscriptions.length}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
-              {pendingSubscriptions.map((subscription) => {
+              {inactiveSubscriptions.map((subscription) => {
                 const service = services.find(s => s.id === subscription.serviceId);
                 if (!service) return null;
                 return (
                   <ProductCard
-                    key={service.id}
+                    key={subscription.id}
                     id={service.id}
                     code={service.code}
                     name={service.name}
@@ -167,7 +167,7 @@ export default function Products() {
                 if (!service) return null;
                 return (
                   <ProductCard
-                    key={service.id}
+                    key={subscription.id}
                     id={service.id}
                     code={service.code}
                     name={service.name}
