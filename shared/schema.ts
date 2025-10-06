@@ -12,6 +12,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
   role: text("role").notNull().default("user"),
+  status: text("status").notNull().default("activo"),
   emailVerified: boolean("email_verified").notNull().default(false),
   whatsappConsent: boolean("whatsapp_consent").notNull().default(false),
   emailConsent: boolean("email_consent").notNull().default(false),
@@ -32,6 +33,9 @@ export const insertUserSchema = createInsertSchema(users).omit({
   phone: z.string().min(10, "El teléfono debe tener al menos 10 dígitos"),
   email: z.string().email("Email inválido"),
   password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres"),
+  status: z.enum(["activo", "bloqueado", "inactivo"], {
+    errorMap: () => ({ message: "Estado de usuario inválido" })
+  }).default("activo"),
   whatsappConsent: z.boolean(),
   emailConsent: z.boolean(),
 });
