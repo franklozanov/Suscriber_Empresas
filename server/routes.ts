@@ -403,7 +403,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { db } = await import("./db");
       const { users, services, subscriptions, payments } = await import("@shared/schema");
-      const { sql, gte, lte, and, desc, count, sum, eq } = await import("drizzle-orm");
+      const { sql, gte, lte, and, desc, count, sum, eq, inArray } = await import("drizzle-orm");
 
       const allServices = await storage.getAllServices();
       
@@ -474,14 +474,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .limit(10);
 
       const userIds = Array.from(new Set(recentSubscriptions.map(s => s.userId)));
-      const usersData = await db
+      const usersData = userIds.length > 0 ? await db
         .select({
           id: users.id,
           fullName: users.fullName,
           email: users.email,
         })
         .from(users)
-        .where(sql`${users.id} = ANY(${userIds})`);
+        .where(inArray(users.id, userIds)) : [];
       
       const usersMap = new Map(usersData.map(u => [u.id, u]));
 
@@ -525,14 +525,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .limit(10);
 
       const upcomingUserIds = Array.from(new Set(upcomingPaymentsSubs.map(s => s.userId)));
-      const upcomingUsersData = await db
+      const upcomingUsersData = upcomingUserIds.length > 0 ? await db
         .select({
           id: users.id,
           fullName: users.fullName,
           email: users.email,
         })
         .from(users)
-        .where(sql`${users.id} = ANY(${upcomingUserIds})`);
+        .where(inArray(users.id, upcomingUserIds)) : [];
       
       const upcomingUsersMap = new Map(upcomingUsersData.map(u => [u.id, u]));
 
