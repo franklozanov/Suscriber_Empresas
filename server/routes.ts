@@ -1,7 +1,7 @@
 import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertServiceSchema, insertSubscriptionSchema, updateSubscriptionSchema, processPaymentSchema, insertPaymentMethodSchema, insertUserSchema, loginSchema, type User, type InsertAuditLog } from "@shared/schema";
+import { insertServiceSchema, insertSubscriptionSchema, updateSubscriptionSchema, processPaymentSchema, insertPaymentMethodSchema, insertUserSchema, loginSchema, insertRoleSchema, insertPermissionSchema, type User, type InsertAuditLog } from "@shared/schema";
 import { authenticateUser, generateToken, requireAnyPermission, type AuthRequest } from "./middleware/authMiddleware";
 import bcrypt from "bcrypt";
 import { nanoid } from "nanoid";
@@ -888,9 +888,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           await sendPaymentReminderEmail(
             user.email,
-            user.username,
+            user.fullName,
             service.name,
-            subscription.nextPaymentDate,
+            subscription.nextPaymentDate.toISOString(),
             cutoffDate.toISOString(),
             formatter.format(parseFloat(service.price)),
             subscription.id
@@ -984,6 +984,284 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ message: "Sesión cerrada exitosamente" });
     } catch (error: any) {
       res.status(500).json({ error: error.message || "Error al cerrar sesión" });
+    }
+  });
+
+  // Roles endpoints
+  app.get("/api/admin/roles", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const roles = await storage.getAllRoles();
+      res.json(roles);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener roles" });
+    }
+  });
+
+  app.get("/api/admin/roles/:id", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const role = await storage.getRoleById(req.params.id);
+      if (!role) {
+        return res.status(404).json({ error: "Rol no encontrado" });
+      }
+
+      const permissions = await storage.getPermissionsByRole(req.params.id);
+      res.json({ ...role, permissions });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener rol" });
+    }
+  });
+
+  app.post("/api/admin/roles", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const validatedData = insertRoleSchema.parse(req.body);
+      const role = await storage.createRole(validatedData);
+      
+      await createAuditLog(
+        req.user.id,
+        'role_created',
+        'role',
+        role.id,
+        `Rol creado: ${role.name}`,
+        req
+      );
+
+      res.status(201).json(role);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Error al crear rol" });
+    }
+  });
+
+  app.patch("/api/admin/roles/:id", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const existingRole = await storage.getRoleById(req.params.id);
+      if (!existingRole) {
+        return res.status(404).json({ error: "Rol no encontrado" });
+      }
+
+      if (existingRole.isSystemRole) {
+        return res.status(403).json({ error: "No se pueden modificar roles del sistema" });
+      }
+
+      const role = await storage.updateRole(req.params.id, req.body);
+      
+      await createAuditLog(
+        req.user.id,
+        'role_updated',
+        'role',
+        role.id,
+        `Rol actualizado: ${role.name}`,
+        req
+      );
+
+      res.json(role);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Error al actualizar rol" });
+    }
+  });
+
+  app.delete("/api/admin/roles/:id", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const role = await storage.getRoleById(req.params.id);
+      if (!role) {
+        return res.status(404).json({ error: "Rol no encontrado" });
+      }
+
+      if (role.isSystemRole) {
+        return res.status(403).json({ error: "No se pueden eliminar roles del sistema" });
+      }
+
+      await storage.deleteRole(req.params.id);
+      
+      await createAuditLog(
+        req.user.id,
+        'role_deleted',
+        'role',
+        req.params.id,
+        `Rol eliminado: ${role.name}`,
+        req
+      );
+
+      res.json({ message: "Rol eliminado exitosamente" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al eliminar rol" });
+    }
+  });
+
+  // Role Permissions endpoints
+  app.post("/api/admin/roles/:id/permissions", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const { permissionId } = req.body;
+      if (!permissionId) {
+        return res.status(400).json({ error: "permissionId es requerido" });
+      }
+
+      const rolePermission = await storage.assignPermissionToRole(req.params.id, permissionId);
+      
+      await createAuditLog(
+        req.user.id,
+        'permission_assigned',
+        'role_permission',
+        req.params.id,
+        `Permiso ${permissionId} asignado a rol ${req.params.id}`,
+        req
+      );
+
+      res.status(201).json(rolePermission);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Error al asignar permiso" });
+    }
+  });
+
+  app.delete("/api/admin/roles/:id/permissions/:permissionId", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      await storage.removePermissionFromRole(req.params.id, req.params.permissionId);
+      
+      await createAuditLog(
+        req.user.id,
+        'permission_removed',
+        'role_permission',
+        req.params.id,
+        `Permiso ${req.params.permissionId} removido de rol ${req.params.id}`,
+        req
+      );
+
+      res.json({ message: "Permiso removido exitosamente" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al remover permiso" });
+    }
+  });
+
+  // Permissions endpoints
+  app.get("/api/admin/permissions", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const permissions = await storage.getAllPermissions();
+      res.json(permissions);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener permisos" });
+    }
+  });
+
+  // User Roles endpoints
+  app.post("/api/admin/users/:userId/roles", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const { roleId } = req.body;
+      if (!roleId) {
+        return res.status(400).json({ error: "roleId es requerido" });
+      }
+
+      const userRole = await storage.assignRoleToUser(req.params.userId, roleId, req.user.id);
+      
+      await createAuditLog(
+        req.user.id,
+        'user_role_assigned',
+        'user_role',
+        req.params.userId,
+        `Rol ${roleId} asignado a usuario ${req.params.userId}`,
+        req
+      );
+
+      res.status(201).json(userRole);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Error al asignar rol al usuario" });
+    }
+  });
+
+  app.delete("/api/admin/users/:userId/roles/:roleId", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      await storage.removeRoleFromUser(req.params.userId, req.params.roleId);
+      
+      await createAuditLog(
+        req.user.id,
+        'user_role_removed',
+        'user_role',
+        req.params.userId,
+        `Rol ${req.params.roleId} removido de usuario ${req.params.userId}`,
+        req
+      );
+
+      res.json({ message: "Rol removido del usuario exitosamente" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al remover rol del usuario" });
     }
   });
 

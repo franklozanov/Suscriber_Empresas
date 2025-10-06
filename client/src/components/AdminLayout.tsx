@@ -7,6 +7,7 @@ import ServicesManagement from "@/pages/admin/ServicesManagement";
 import ClientsManagement from "@/pages/admin/ClientsManagement";
 import ClientSubscriptions from "@/pages/admin/ClientSubscriptions";
 import Security from "@/pages/admin/Security";
+import RolesPermissionsManagement from "@/pages/admin/RolesPermissionsManagement";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
@@ -95,12 +96,7 @@ export function AdminLayout() {
                 )}
               </Route>
               <Route path="/admin/roles">
-                {() => (
-                  <div className="p-6">
-                    <h1 className="text-3xl font-bold">Roles y Permisos</h1>
-                    <p className="text-muted-foreground mt-1">Próximamente...</p>
-                  </div>
-                )}
+                {() => <ProtectedAdminRoute component={RolesPermissionsManagement} />}
               </Route>
               <Route path="/admin/reports">
                 {() => (

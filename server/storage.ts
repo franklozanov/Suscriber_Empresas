@@ -8,6 +8,10 @@ import {
   sessions,
   systemConfig,
   auditLogs,
+  roles,
+  permissions,
+  rolePermissions,
+  userRoles,
   type User, 
   type InsertUser,
   type Service,
@@ -27,7 +31,15 @@ import {
   type InsertSystemConfig,
   type UpdateSystemConfig,
   type AuditLog,
-  type InsertAuditLog
+  type InsertAuditLog,
+  type Role,
+  type InsertRole,
+  type Permission,
+  type InsertPermission,
+  type RolePermission,
+  type InsertRolePermission,
+  type UserRole,
+  type InsertUserRole
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, gt } from "drizzle-orm";
@@ -95,6 +107,26 @@ export interface IStorage {
   setSystemConfig(key: string, value: string, updatedBy?: string): Promise<SystemConfig>;
   getAvailableConsecutives(): Promise<string[]>;
   getAssignedConsecutives(): Promise<string[]>;
+  
+  // Role methods
+  getAllRoles(): Promise<Role[]>;
+  getRoleById(id: string): Promise<Role | undefined>;
+  getRoleByName(name: string): Promise<Role | undefined>;
+  createRole(role: InsertRole): Promise<Role>;
+  updateRole(id: string, updates: Partial<InsertRole>): Promise<Role>;
+  deleteRole(id: string): Promise<void>;
+  
+  // Permission methods
+  getAllPermissions(): Promise<Permission[]>;
+  getPermissionById(id: string): Promise<Permission | undefined>;
+  getPermissionsByRole(roleId: string): Promise<Permission[]>;
+  assignPermissionToRole(roleId: string, permissionId: string): Promise<RolePermission>;
+  removePermissionFromRole(roleId: string, permissionId: string): Promise<void>;
+  
+  // User Role methods
+  getUserRoles(userId: string): Promise<Role[]>;
+  assignRoleToUser(userId: string, roleId: string, assignedBy?: string): Promise<UserRole>;
+  removeRoleFromUser(userId: string, roleId: string): Promise<void>;
   
   // Admin methods
   resetAllCustomerData(): Promise<void>;
@@ -878,6 +910,104 @@ export class DatabaseStorage implements IStorage {
       .where(sql`${subscriptions.consecutive} IS NOT NULL`);
     
     return results.map(r => r.consecutive!).filter(Boolean);
+  }
+
+  // Role methods
+  async getAllRoles(): Promise<Role[]> {
+    return await db.select().from(roles).orderBy(roles.name);
+  }
+
+  async getRoleById(id: string): Promise<Role | undefined> {
+    const [role] = await db.select().from(roles).where(eq(roles.id, id));
+    return role || undefined;
+  }
+
+  async getRoleByName(name: string): Promise<Role | undefined> {
+    const [role] = await db.select().from(roles).where(eq(roles.name, name));
+    return role || undefined;
+  }
+
+  async createRole(insertRole: InsertRole): Promise<Role> {
+    const [role] = await db.insert(roles).values(insertRole).returning();
+    return role;
+  }
+
+  async updateRole(id: string, updates: Partial<InsertRole>): Promise<Role> {
+    const [role] = await db
+      .update(roles)
+      .set(updates)
+      .where(eq(roles.id, id))
+      .returning();
+    return role;
+  }
+
+  async deleteRole(id: string): Promise<void> {
+    await db.delete(roles).where(eq(roles.id, id));
+  }
+
+  // Permission methods
+  async getAllPermissions(): Promise<Permission[]> {
+    return await db.select().from(permissions).orderBy(permissions.resource, permissions.action);
+  }
+
+  async getPermissionById(id: string): Promise<Permission | undefined> {
+    const [permission] = await db.select().from(permissions).where(eq(permissions.id, id));
+    return permission || undefined;
+  }
+
+  async getPermissionsByRole(roleId: string): Promise<Permission[]> {
+    const results = await db
+      .select({ permission: permissions })
+      .from(rolePermissions)
+      .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
+      .where(eq(rolePermissions.roleId, roleId));
+    
+    return results.map(r => r.permission);
+  }
+
+  async assignPermissionToRole(roleId: string, permissionId: string): Promise<RolePermission> {
+    const [rolePermission] = await db
+      .insert(rolePermissions)
+      .values({ roleId, permissionId })
+      .returning();
+    return rolePermission;
+  }
+
+  async removePermissionFromRole(roleId: string, permissionId: string): Promise<void> {
+    await db
+      .delete(rolePermissions)
+      .where(and(
+        eq(rolePermissions.roleId, roleId),
+        eq(rolePermissions.permissionId, permissionId)
+      ));
+  }
+
+  // User Role methods
+  async getUserRoles(userId: string): Promise<Role[]> {
+    const results = await db
+      .select({ role: roles })
+      .from(userRoles)
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .where(eq(userRoles.userId, userId));
+    
+    return results.map(r => r.role);
+  }
+
+  async assignRoleToUser(userId: string, roleId: string, assignedBy?: string): Promise<UserRole> {
+    const [userRole] = await db
+      .insert(userRoles)
+      .values({ userId, roleId, assignedBy })
+      .returning();
+    return userRole;
+  }
+
+  async removeRoleFromUser(userId: string, roleId: string): Promise<void> {
+    await db
+      .delete(userRoles)
+      .where(and(
+        eq(userRoles.userId, userId),
+        eq(userRoles.roleId, roleId)
+      ));
   }
 
   async resetAllCustomerData(): Promise<void> {
