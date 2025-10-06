@@ -13,6 +13,8 @@ import {
   rolePermissions,
   userRoles,
   activeSessions,
+  workCenters,
+  salespeople,
   type User, 
   type InsertUser,
   type Service,
@@ -42,7 +44,11 @@ import {
   type UserRole,
   type InsertUserRole,
   type ActiveSession,
-  type InsertActiveSession
+  type InsertActiveSession,
+  type WorkCenter,
+  type InsertWorkCenter,
+  type Salesperson,
+  type InsertSalesperson
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, gt } from "drizzle-orm";
@@ -138,6 +144,22 @@ export interface IStorage {
   getUserRoles(userId: string): Promise<Role[]>;
   assignRoleToUser(userId: string, roleId: string, assignedBy?: string): Promise<UserRole>;
   removeRoleFromUser(userId: string, roleId: string): Promise<void>;
+  
+  // Work Center methods
+  getAllWorkCenters(): Promise<Array<WorkCenter & { responsible: User | null }>>;
+  getWorkCenterById(id: string): Promise<WorkCenter | undefined>;
+  createWorkCenter(workCenter: InsertWorkCenter): Promise<WorkCenter>;
+  updateWorkCenter(id: string, updates: Partial<InsertWorkCenter>): Promise<WorkCenter>;
+  deleteWorkCenter(id: string): Promise<void>;
+  
+  // Salesperson methods
+  getAllSalespeople(): Promise<Array<Salesperson & { user: User | null; workCenter: WorkCenter | null }>>;
+  getSalespersonById(id: string): Promise<Salesperson | undefined>;
+  getSalespersonByUserId(userId: string): Promise<Salesperson | undefined>;
+  getSalespersonByWorkCenter(workCenterId: string): Promise<Array<Salesperson & { user: User | null }>>;
+  createSalesperson(salesperson: InsertSalesperson): Promise<Salesperson>;
+  updateSalesperson(id: string, updates: Partial<InsertSalesperson>): Promise<Salesperson>;
+  deleteSalesperson(id: string): Promise<void>;
   
   // Admin methods
   resetAllCustomerData(): Promise<void>;
@@ -1096,6 +1118,127 @@ export class DatabaseStorage implements IStorage {
         eq(userRoles.userId, userId),
         eq(userRoles.roleId, roleId)
       ));
+  }
+
+  // Work Center methods
+  async getAllWorkCenters(): Promise<Array<WorkCenter & { responsible: User | null }>> {
+    const results = await db
+      .select({
+        workCenter: workCenters,
+        responsible: users,
+      })
+      .from(workCenters)
+      .leftJoin(users, eq(workCenters.responsibleId, users.id));
+    
+    return results.map(r => ({
+      ...r.workCenter,
+      responsible: r.responsible,
+    }));
+  }
+
+  async getWorkCenterById(id: string): Promise<WorkCenter | undefined> {
+    const [workCenter] = await db
+      .select()
+      .from(workCenters)
+      .where(eq(workCenters.id, id));
+    return workCenter || undefined;
+  }
+
+  async createWorkCenter(insertWorkCenter: InsertWorkCenter): Promise<WorkCenter> {
+    const [workCenter] = await db
+      .insert(workCenters)
+      .values(insertWorkCenter)
+      .returning();
+    return workCenter;
+  }
+
+  async updateWorkCenter(id: string, updates: Partial<InsertWorkCenter>): Promise<WorkCenter> {
+    const [workCenter] = await db
+      .update(workCenters)
+      .set(updates)
+      .where(eq(workCenters.id, id))
+      .returning();
+    return workCenter;
+  }
+
+  async deleteWorkCenter(id: string): Promise<void> {
+    await db
+      .delete(workCenters)
+      .where(eq(workCenters.id, id));
+  }
+
+  // Salesperson methods
+  async getAllSalespeople(): Promise<Array<Salesperson & { user: User | null; workCenter: WorkCenter | null }>> {
+    const results = await db
+      .select({
+        salesperson: salespeople,
+        user: users,
+        workCenter: workCenters,
+      })
+      .from(salespeople)
+      .leftJoin(users, eq(salespeople.userId, users.id))
+      .leftJoin(workCenters, eq(salespeople.workCenterId, workCenters.id));
+    
+    return results.map(r => ({
+      ...r.salesperson,
+      user: r.user,
+      workCenter: r.workCenter,
+    }));
+  }
+
+  async getSalespersonById(id: string): Promise<Salesperson | undefined> {
+    const [salesperson] = await db
+      .select()
+      .from(salespeople)
+      .where(eq(salespeople.id, id));
+    return salesperson || undefined;
+  }
+
+  async getSalespersonByUserId(userId: string): Promise<Salesperson | undefined> {
+    const [salesperson] = await db
+      .select()
+      .from(salespeople)
+      .where(eq(salespeople.userId, userId));
+    return salesperson || undefined;
+  }
+
+  async getSalespersonByWorkCenter(workCenterId: string): Promise<Array<Salesperson & { user: User | null }>> {
+    const results = await db
+      .select({
+        salesperson: salespeople,
+        user: users,
+      })
+      .from(salespeople)
+      .leftJoin(users, eq(salespeople.userId, users.id))
+      .where(eq(salespeople.workCenterId, workCenterId));
+    
+    return results.map(r => ({
+      ...r.salesperson,
+      user: r.user,
+    }));
+  }
+
+  async createSalesperson(insertSalesperson: InsertSalesperson): Promise<Salesperson> {
+    const [salesperson] = await db
+      .insert(salespeople)
+      .values(insertSalesperson)
+      .returning();
+    return salesperson;
+  }
+
+  async updateSalesperson(id: string, updates: Partial<InsertSalesperson>): Promise<Salesperson> {
+    const [salesperson] = await db
+      .update(salespeople)
+      .set(updates)
+      .where(eq(salespeople.id, id))
+      .returning();
+    return salesperson;
+  }
+
+  async deleteSalesperson(id: string): Promise<void> {
+    await db
+      .delete(salespeople)
+      .where(eq(salespeople.id, id));
   }
 
   async resetAllCustomerData(): Promise<void> {
