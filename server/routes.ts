@@ -86,6 +86,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: user.role,
       });
 
+      await storage.invalidateUserSessions(user.id);
+
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+
+      await storage.createActiveSession({
+        userId: user.id,
+        sessionToken: token,
+        deviceFingerprint: req.headers['user-agent'] || null,
+        ipAddress: req.ip || req.connection.remoteAddress || null,
+        userAgent: req.headers['user-agent'] || null,
+        isValid: true,
+        expiresAt,
+      });
+
       res.cookie('auth_token', token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
@@ -137,6 +152,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: user.role,
       });
 
+      await storage.invalidateUserSessions(user.id);
+
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+
+      await storage.createActiveSession({
+        userId: user.id,
+        sessionToken: token,
+        deviceFingerprint: req.headers['user-agent'] || null,
+        ipAddress: req.ip || req.connection.remoteAddress || null,
+        userAgent: req.headers['user-agent'] || null,
+        isValid: true,
+        expiresAt,
+      });
+
       res.cookie('auth_token', token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
@@ -167,6 +197,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           whatsappConsent: user.whatsappConsent,
           emailConsent: user.emailConsent,
         },
+        sessionId: token.substring(0, 10),
       });
     } catch (error: any) {
       console.error("Login error:", error);

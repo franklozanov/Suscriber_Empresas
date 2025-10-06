@@ -12,6 +12,7 @@ import {
   permissions,
   rolePermissions,
   userRoles,
+  activeSessions,
   type User, 
   type InsertUser,
   type Service,
@@ -39,7 +40,9 @@ import {
   type RolePermission,
   type InsertRolePermission,
   type UserRole,
-  type InsertUserRole
+  type InsertUserRole,
+  type ActiveSession,
+  type InsertActiveSession
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, gt } from "drizzle-orm";
@@ -64,6 +67,14 @@ export interface IStorage {
   deleteSession(token: string): Promise<void>;
   deleteUserSessions(userId: string): Promise<void>;
   getAllActiveSessions(): Promise<Array<Session & { user: User | null }>>;
+  
+  // Active session methods (security)
+  createActiveSession(session: InsertActiveSession): Promise<ActiveSession>;
+  getActiveSession(sessionToken: string): Promise<ActiveSession | undefined>;
+  invalidateUserSessions(userId: string, exceptToken?: string): Promise<void>;
+  invalidateSession(sessionToken: string): Promise<void>;
+  updateSessionActivity(sessionToken: string): Promise<void>;
+  cleanExpiredSessions(): Promise<void>;
   
   // Audit log methods
   createAuditLog(auditLog: InsertAuditLog): Promise<AuditLog>;
@@ -232,6 +243,64 @@ export class DatabaseStorage implements IStorage {
       ...session,
       user,
     }));
+  }
+
+  // Active session methods (security)
+  async createActiveSession(insertSession: InsertActiveSession): Promise<ActiveSession> {
+    const [session] = await db
+      .insert(activeSessions)
+      .values(insertSession)
+      .returning();
+    return session;
+  }
+
+  async getActiveSession(sessionToken: string): Promise<ActiveSession | undefined> {
+    const [session] = await db
+      .select()
+      .from(activeSessions)
+      .where(and(
+        eq(activeSessions.sessionToken, sessionToken),
+        eq(activeSessions.isValid, true)
+      ));
+    return session || undefined;
+  }
+
+  async invalidateUserSessions(userId: string, exceptToken?: string): Promise<void> {
+    if (exceptToken) {
+      await db
+        .update(activeSessions)
+        .set({ isValid: false })
+        .where(and(
+          eq(activeSessions.userId, userId),
+          sql`${activeSessions.sessionToken} != ${exceptToken}`
+        ));
+    } else {
+      await db
+        .update(activeSessions)
+        .set({ isValid: false })
+        .where(eq(activeSessions.userId, userId));
+    }
+  }
+
+  async invalidateSession(sessionToken: string): Promise<void> {
+    await db
+      .update(activeSessions)
+      .set({ isValid: false })
+      .where(eq(activeSessions.sessionToken, sessionToken));
+  }
+
+  async updateSessionActivity(sessionToken: string): Promise<void> {
+    await db
+      .update(activeSessions)
+      .set({ lastActivity: new Date() })
+      .where(eq(activeSessions.sessionToken, sessionToken));
+  }
+
+  async cleanExpiredSessions(): Promise<void> {
+    const now = new Date();
+    await db
+      .delete(activeSessions)
+      .where(sql`${activeSessions.expiresAt} < ${now}`);
   }
 
   // Audit log methods
