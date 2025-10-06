@@ -49,6 +49,11 @@ export default function Products() {
     setModalOpen(true);
   };
 
+  const handleAddSubscription = (service: Service) => {
+    setSelectedProduct(service);
+    setModalOpen(true);
+  };
+
   const handleViewDetails = (serviceId: string) => {
     setLocation(`/service/${serviceId}`);
   };
@@ -190,6 +195,7 @@ export default function Products() {
                     cutoffDate={cutoffDate ? cutoffDate.toISOString() : undefined}
                     includes={service.includes}
                     onViewDetails={() => handleViewDetails(service.id)}
+                    onAddSubscription={() => handleAddSubscription(service)}
                   />
                 );
               })}

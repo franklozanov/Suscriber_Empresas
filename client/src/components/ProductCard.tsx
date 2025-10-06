@@ -29,6 +29,7 @@ interface ProductCardProps {
   includes?: string[];
   onSubscribe?: () => void;
   onViewDetails?: () => void;
+  onAddSubscription?: () => void;
   subscribeButtonText?: string;
 }
 
@@ -48,6 +49,7 @@ export function ProductCard({
   includes = [],
   onSubscribe,
   onViewDetails,
+  onAddSubscription,
   subscribeButtonText = "Suscribirse",
 }: ProductCardProps) {
   return (
@@ -180,6 +182,17 @@ export function ProductCard({
             >
               Ver Detalles
             </Button>
+            {onAddSubscription && (
+              <Button
+                variant="default"
+                size="sm"
+                className="w-full"
+                onClick={onAddSubscription}
+                data-testid={`button-add-subscription-${id}`}
+              >
+                Agregar Suscripción Adicional
+              </Button>
+            )}
           </>
         ) : isPending ? (
           <>

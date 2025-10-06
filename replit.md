@@ -28,6 +28,8 @@ Authentication is based on email/password, with session management using httpOnl
 
 The UI features a collapsible sidebar navigation. Service detail pages display active subscriptions with progress bars for payments and installments. Subscription cards prioritize service name and code, with reduced text sizes for details. The "Mis Suscripciones Activas" section on the Products page displays comprehensive service information. Profile management includes personal info, security tabs (password change, 2FA, session management, account deletion), and notification/communication preferences. A consecutive selection system is integrated for subscription numbering, allowing administrators to configure digit range.
 
+**Multiple Subscriptions:** Customers can subscribe multiple times to the same service. Each subscription card for active services includes an "Agregar Suscripción Adicional" (Add Additional Subscription) button that opens the subscription modal for consecutive selection and initial payment, enabling customers to manage multiple parallel subscriptions to the same service with different consecutive numbers.
+
 ### Admin Portal Features
 *   **User Management:** View, search, and edit all system users (including admins and clients) with role-based filtering
 *   **Service Management:** Complete CRUD operations for services with all parameters (name, code, description, price, payment frequency, installments, dates, includes)
