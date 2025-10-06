@@ -33,6 +33,7 @@ The UI features a collapsible sidebar navigation. Service detail pages display a
 *   **Service Management:** Complete CRUD operations for services with all parameters (name, code, description, price, payment frequency, installments, dates, includes)
 *   **Client Management:** Dedicated client view with search, edit capabilities, and access to client subscriptions
 *   **Client Subscription View:** Detailed view of all subscriptions for a specific client, showing payment progress, installment status, and subscription details
+*   **Manual Payment Registration:** Administrators can register payments received via alternative methods (transfer, cash, check, consignation) with automatic calculation of installments covered and date advancement
 *   **Payment Frequencies:** Support for seven frequency options (Diaria, Semanal, Quincenal, Mensual, Trimestral, Semestral, Anual) across all management interfaces
 
 ## Technical Implementations
@@ -58,6 +59,18 @@ The platform includes a complete payment processing flow with installment paymen
     *   Retry mechanism for failed payments
 *   **CardPaymentForm Component:** Reusable form with validation for card number, expiry, CVV, and card holder name
 *   **Installment Logic:** Initial payment recommended as (total/installments), remaining balance divided by (installments - 1)
+
+### Manual Payment Processing (Admin)
+*   **Alternative Payment Methods:** Support for cash, transfer, check, and consignation payments registered by administrators
+*   **Smart Installment Calculation:**
+    *   Calculates installments covered based on payment amount with 0.5% tolerance for decimal precision
+    *   Uses floor() to count only complete installments, preventing premature advancement
+    *   Ensures paidInstallments never decreases and caps correctly based on subscription status
+    *   Handles edge cases: partial payments, exact installments, multiple installments, final payment
+*   **Automatic Date Advancement:** nextPaymentDate advances by the exact number of newly credited installments (0 for partial, 1+ for complete)
+*   **Transaction Safety:** All payment processing handled atomically via database transactions
+*   **Endpoint Security:** POST `/api/admin/payments/manual` protected with authentication and admin role verification
+*   **Payment Schema Validation:** adminManualPaymentSchema validates subscriptionId, amount, paymentMethod, paymentDate, transactionId
 
 # External Dependencies
 
