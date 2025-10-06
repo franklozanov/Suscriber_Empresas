@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, numeric, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, boolean, numeric, uniqueIndex, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+
+export const userStatusEnum = pgEnum("user_status", ["activo", "bloqueado", "inactivo"]);
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -12,7 +14,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
   role: text("role").notNull().default("user"),
-  status: text("status").notNull().default("activo"),
+  status: userStatusEnum("status").notNull().default("activo"),
   emailVerified: boolean("email_verified").notNull().default(false),
   whatsappConsent: boolean("whatsapp_consent").notNull().default(false),
   emailConsent: boolean("email_consent").notNull().default(false),
