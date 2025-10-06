@@ -6,6 +6,7 @@ import UsersManagement from "@/pages/admin/UsersManagement";
 import ServicesManagement from "@/pages/admin/ServicesManagement";
 import ClientsManagement from "@/pages/admin/ClientsManagement";
 import ClientSubscriptions from "@/pages/admin/ClientSubscriptions";
+import Security from "@/pages/admin/Security";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
@@ -108,6 +109,9 @@ export function AdminLayout() {
                     <p className="text-muted-foreground mt-1">Próximamente...</p>
                   </div>
                 )}
+              </Route>
+              <Route path="/admin/security">
+                {() => <ProtectedAdminRoute component={Security} />}
               </Route>
               <Route component={NotFound} />
             </Switch>

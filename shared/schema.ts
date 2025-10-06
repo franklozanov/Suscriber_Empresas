@@ -381,3 +381,26 @@ export const updateSystemConfigSchema = createInsertSchema(systemConfig).pick({
 export type InsertSystemConfig = z.infer<typeof insertSystemConfigSchema>;
 export type UpdateSystemConfig = z.infer<typeof updateSystemConfigSchema>;
 export type SystemConfig = typeof systemConfig.$inferSelect;
+
+export const auditLogs = pgTable("audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  action: text("action").notNull(),
+  resource: text("resource").notNull(),
+  resourceId: text("resource_id"),
+  details: text("details"),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => ({
+  createdAtIdx: { name: "audit_logs_created_at_idx", columns: [table.createdAt] },
+  userIdIdx: { name: "audit_logs_user_id_idx", columns: [table.userId] },
+}));
+
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+export type AuditLog = typeof auditLogs.$inferSelect;

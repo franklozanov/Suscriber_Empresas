@@ -7,6 +7,7 @@ import {
   verificationTokens,
   sessions,
   systemConfig,
+  auditLogs,
   type User, 
   type InsertUser,
   type Service,
@@ -24,10 +25,12 @@ import {
   type InsertSession,
   type SystemConfig,
   type InsertSystemConfig,
-  type UpdateSystemConfig
+  type UpdateSystemConfig,
+  type AuditLog,
+  type InsertAuditLog
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, gt } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
@@ -48,6 +51,11 @@ export interface IStorage {
   getSession(token: string): Promise<Session | undefined>;
   deleteSession(token: string): Promise<void>;
   deleteUserSessions(userId: string): Promise<void>;
+  getAllActiveSessions(): Promise<Array<Session & { user: User | null }>>;
+  
+  // Audit log methods
+  createAuditLog(auditLog: InsertAuditLog): Promise<AuditLog>;
+  getAuditLogs(limit?: number): Promise<Array<AuditLog & { user: User | null }>>;
   
   // Service methods
   getAllServices(): Promise<Service[]>;
@@ -172,6 +180,50 @@ export class DatabaseStorage implements IStorage {
 
   async deleteUserSessions(userId: string): Promise<void> {
     await db.delete(sessions).where(eq(sessions.userId, userId));
+  }
+
+  async getAllActiveSessions(): Promise<Array<Session & { user: User | null }>> {
+    const now = new Date();
+    const activeSessions = await db
+      .select({
+        session: sessions,
+        user: users,
+      })
+      .from(sessions)
+      .leftJoin(users, eq(sessions.userId, users.id))
+      .where(gt(sessions.expiresAt, now))
+      .orderBy(desc(sessions.createdAt));
+
+    return activeSessions.map(({ session, user }) => ({
+      ...session,
+      user,
+    }));
+  }
+
+  // Audit log methods
+  async createAuditLog(insertAuditLog: InsertAuditLog): Promise<AuditLog> {
+    const [auditLog] = await db
+      .insert(auditLogs)
+      .values(insertAuditLog)
+      .returning();
+    return auditLog;
+  }
+
+  async getAuditLogs(limit: number = 100): Promise<Array<AuditLog & { user: User | null }>> {
+    const logs = await db
+      .select({
+        log: auditLogs,
+        user: users,
+      })
+      .from(auditLogs)
+      .leftJoin(users, eq(auditLogs.userId, users.id))
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(limit);
+
+    return logs.map(({ log, user }) => ({
+      ...log,
+      user,
+    }));
   }
 
   // Service methods

@@ -70,6 +70,11 @@ const adminMenuItems = [
     icon: FileText,
   },
   {
+    title: "Seguridad",
+    url: "/admin/security",
+    icon: ShieldCheck,
+  },
+  {
     title: "Configuración",
     url: "/admin/system-config",
     icon: Settings,

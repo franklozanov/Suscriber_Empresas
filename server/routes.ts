@@ -1,11 +1,37 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertServiceSchema, insertSubscriptionSchema, updateSubscriptionSchema, processPaymentSchema, insertPaymentMethodSchema, insertUserSchema, loginSchema, type User } from "@shared/schema";
+import { insertServiceSchema, insertSubscriptionSchema, updateSubscriptionSchema, processPaymentSchema, insertPaymentMethodSchema, insertUserSchema, loginSchema, type User, type InsertAuditLog } from "@shared/schema";
 import { authenticateUser, generateToken, requireAnyPermission, type AuthRequest } from "./middleware/authMiddleware";
 import bcrypt from "bcrypt";
 import { nanoid } from "nanoid";
 import { sendVerificationEmail, sendWelcomeEmail } from "./services/emailService";
+
+async function createAuditLog(
+  userId: string | null,
+  action: string,
+  resource: string,
+  resourceId: string | null,
+  details: string | null,
+  req: Request
+) {
+  try {
+    const ipAddress = (req.headers['x-forwarded-for'] as string || req.socket.remoteAddress || '').split(',')[0].trim();
+    const userAgent = req.headers['user-agent'] || null;
+
+    await storage.createAuditLog({
+      userId,
+      action,
+      resource,
+      resourceId,
+      details,
+      ipAddress,
+      userAgent,
+    });
+  } catch (error) {
+    console.error('Failed to create audit log:', error);
+  }
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Authentication routes
@@ -117,6 +143,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000,
       });
+
+      await createAuditLog(
+        user.id,
+        'login',
+        'auth',
+        user.id,
+        `Usuario ${user.email} inició sesión`,
+        req
+      );
 
       res.json({
         message: "Inicio de sesión exitoso",
@@ -739,6 +774,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         validatedData.notes
       );
       
+      await createAuditLog(
+        req.user.id,
+        'manual_payment',
+        'payment',
+        result.payment.id,
+        `Admin ${req.user.email} registró pago manual de $${validatedData.amount} para suscripción ${validatedData.subscriptionId}`,
+        req
+      );
+      
       res.status(201).json(result);
     } catch (error: any) {
       const statusCode = error.message?.includes("not found") ? 404 : 400;
@@ -758,6 +802,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const result = await storage.suspendOverdueSubscriptions();
+      
+      await createAuditLog(
+        req.user.id,
+        'suspend_overdue',
+        'subscription',
+        null,
+        `Admin ${req.user.email} suspendió ${result.suspended} suscripción(es) vencida(s)`,
+        req
+      );
       
       res.json({
         message: `Se suspendieron ${result.suspended} suscripción(es) vencida(s)`,
@@ -781,6 +834,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const subscriptionId = req.params.id;
       const subscription = await storage.reactivateSubscription(subscriptionId);
       
+      await createAuditLog(
+        req.user.id,
+        'reactivate_subscription',
+        'subscription',
+        subscription.id,
+        `Admin ${req.user.email} reactivó suscripción ${subscription.id}`,
+        req
+      );
+      
       res.json({
         message: "Suscripción reactivada exitosamente",
         subscription,
@@ -788,6 +850,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       const statusCode = error.message?.includes("not found") ? 404 : 500;
       res.status(statusCode).json({ error: error.message || "Error al reactivar suscripción" });
+    }
+  });
+
+  // Admin security endpoints
+  app.get("/api/admin/sessions", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const sessions = await storage.getAllActiveSessions();
+      res.json(sessions);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener sesiones" });
+    }
+  });
+
+  app.get("/api/admin/audit-logs", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
+      const logs = await storage.getAuditLogs(limit);
+      res.json(logs);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener logs de auditoría" });
+    }
+  });
+
+  app.delete("/api/admin/sessions/:token", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const token = req.params.token;
+      const session = await storage.getSession(token);
+      
+      await storage.deleteSession(token);
+      
+      await createAuditLog(
+        req.user.id,
+        'session_revoked',
+        'session',
+        session?.userId || null,
+        `Admin ${req.user.email} cerró sesión de usuario ${session?.userId || 'desconocido'}`,
+        req
+      );
+      
+      res.json({ message: "Sesión cerrada exitosamente" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al cerrar sesión" });
     }
   });
 
