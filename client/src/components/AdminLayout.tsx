@@ -9,6 +9,7 @@ import ClientSubscriptions from "@/pages/admin/ClientSubscriptions";
 import Security from "@/pages/admin/Security";
 import RolesPermissionsManagement from "@/pages/admin/RolesPermissionsManagement";
 import SystemConfigPage from "@/pages/admin/SystemConfigPage";
+import WorkCentersManagement from "@/pages/admin/WorkCentersManagement";
 import NotFound from "@/pages/not-found";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
@@ -89,12 +90,7 @@ export function AdminLayout() {
                 )}
               </Route>
               <Route path="/admin/work-centers">
-                {() => (
-                  <div className="p-6">
-                    <h1 className="text-3xl font-bold">Centros de Trabajo</h1>
-                    <p className="text-muted-foreground mt-1">Próximamente...</p>
-                  </div>
-                )}
+                {() => <ProtectedAdminRoute component={WorkCentersManagement} />}
               </Route>
               <Route path="/admin/roles">
                 {() => <ProtectedAdminRoute component={RolesPermissionsManagement} />}

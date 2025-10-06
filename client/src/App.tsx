@@ -23,6 +23,7 @@ import EmployeeLogin from "@/pages/EmployeeLogin";
 import AdminDashboard from "@/pages/AdminDashboard";
 import SystemConfigPage from "@/pages/admin/SystemConfigPage";
 import Security from "@/pages/admin/Security";
+import WorkCentersManagement from "@/pages/admin/WorkCentersManagement";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 
@@ -145,6 +146,8 @@ const ProtectedAdminDashboard = (): JSX.Element => <EmployeeProtectedRoute compo
 const ProtectedSystemConfig = (): JSX.Element => <EmployeeProtectedRoute component={SystemConfigPage} />;
 // @ts-ignore
 const ProtectedSecurity = (): JSX.Element => <EmployeeProtectedRoute component={Security} />;
+// @ts-ignore
+const ProtectedWorkCenters = (): JSX.Element => <EmployeeProtectedRoute component={WorkCentersManagement} />;
 
 function Router() {
   return (
@@ -164,6 +167,7 @@ function Router() {
       <Route path="/admin/dashboard" component={ProtectedAdminDashboard} />
       <Route path="/admin/system-config" component={ProtectedSystemConfig} />
       <Route path="/admin/security" component={ProtectedSecurity} />
+      <Route path="/admin/work-centers" component={ProtectedWorkCenters} />
       <Route component={NotFound} />
     </Switch>
   );
