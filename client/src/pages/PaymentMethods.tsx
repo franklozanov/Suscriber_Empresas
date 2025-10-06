@@ -2,8 +2,11 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { PaymentMethodCard } from "@/components/PaymentMethodCard";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Plus, CreditCard } from "lucide-react";
 import { CardPaymentForm, CardData } from "@/components/CardPaymentForm";
 import { useToast } from "@/hooks/use-toast";
@@ -12,7 +15,18 @@ import type { PaymentMethod } from "@shared/schema";
 
 export default function PaymentMethods() {
   const [addMethodOpen, setAddMethodOpen] = useState(false);
+  const [editMethodOpen, setEditMethodOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null);
+  const [password, setPassword] = useState("");
   const [cardData, setCardData] = useState<CardData>({
+    cardNumber: "",
+    cardHolder: "",
+    expiryDate: "",
+    cvv: "",
+    isValid: false,
+  });
+  const [editCardData, setEditCardData] = useState<CardData>({
     cardNumber: "",
     cardHolder: "",
     expiryDate: "",
@@ -62,12 +76,60 @@ export default function PaymentMethods() {
     },
   });
 
-  const deletePaymentMethodMutation = useMutation({
-    mutationFn: async (id: string) => {
-      await apiRequest("DELETE", `/api/payment-methods/${id}`, {});
+  const updatePaymentMethodMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedMethod || !password) {
+        throw new Error("Datos incompletos");
+      }
+
+      const lastFour = editCardData.cardNumber.replace(/\D/g, '').slice(-4);
+      const [month, year] = editCardData.expiryDate.split('/');
+      
+      await apiRequest("PATCH", `/api/payment-methods/${selectedMethod.id}`, {
+        password,
+        lastFour,
+        expiry: `${month}/${year}`,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/payment-methods"] });
+      setEditMethodOpen(false);
+      setPassword("");
+      setSelectedMethod(null);
+      setEditCardData({
+        cardNumber: "",
+        cardHolder: "",
+        expiryDate: "",
+        cvv: "",
+        isValid: false,
+      });
+      toast({
+        title: "Método actualizado",
+        description: "El método de pago se actualizó exitosamente",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "No se pudo actualizar el método de pago",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deletePaymentMethodMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedMethod || !password) {
+        throw new Error("Datos incompletos");
+      }
+
+      await apiRequest("DELETE", `/api/payment-methods/${selectedMethod.id}`, { password });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payment-methods"] });
+      setDeleteConfirmOpen(false);
+      setPassword("");
+      setSelectedMethod(null);
       toast({
         title: "Método eliminado",
         description: "El método de pago se eliminó exitosamente",
@@ -124,7 +186,21 @@ export default function PaymentMethods() {
               brand={method.type}
               expiryMonth={method.expiry?.split('/')[0] || ""}
               expiryYear={method.expiry?.split('/')[1] || ""}
-              onUpdate={() => deletePaymentMethodMutation.mutate(method.id)}
+              onEdit={() => {
+                setSelectedMethod(method);
+                setEditCardData({
+                  cardNumber: `**** **** **** ${method.lastFour}`,
+                  cardHolder: "",
+                  expiryDate: method.expiry || "",
+                  cvv: "",
+                  isValid: false,
+                });
+                setEditMethodOpen(true);
+              }}
+              onDelete={() => {
+                setSelectedMethod(method);
+                setDeleteConfirmOpen(true);
+              }}
             />
           ))}
 
@@ -194,6 +270,96 @@ export default function PaymentMethods() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={editMethodOpen} onOpenChange={setEditMethodOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Editar Método de Pago</DialogTitle>
+            <DialogDescription>
+              Por seguridad, ingresa tu contraseña y los nuevos datos de la tarjeta
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="password-edit">Contraseña</Label>
+              <Input
+                id="password-edit"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Ingresa tu contraseña"
+                data-testid="input-password-edit"
+              />
+            </div>
+            <CardPaymentForm 
+              onCardDataChange={setEditCardData}
+              saveCardEnabled={false}
+            />
+            <div className="flex gap-2">
+              <Button 
+                onClick={() => updatePaymentMethodMutation.mutate()}
+                disabled={!editCardData.isValid || !password || updatePaymentMethodMutation.isPending}
+                className="flex-1"
+                data-testid="button-confirm-edit-payment"
+              >
+                {updatePaymentMethodMutation.isPending ? "Actualizando..." : "Actualizar"}
+              </Button>
+              <Button 
+                variant="outline"
+                onClick={() => {
+                  setEditMethodOpen(false);
+                  setPassword("");
+                }}
+                className="flex-1"
+                data-testid="button-cancel-edit-payment"
+              >
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar método de pago?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción no se puede deshacer. Por seguridad, ingresa tu contraseña para confirmar.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2 my-4">
+            <Label htmlFor="password-delete">Contraseña</Label>
+            <Input
+              id="password-delete"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Ingresa tu contraseña"
+              data-testid="input-password-delete"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel 
+              onClick={() => {
+                setPassword("");
+                setSelectedMethod(null);
+              }}
+              data-testid="button-cancel-delete"
+            >
+              Cancelar
+            </AlertDialogCancel>
+            <Button
+              variant="destructive"
+              onClick={() => deletePaymentMethodMutation.mutate()}
+              disabled={!password || deletePaymentMethodMutation.isPending}
+              data-testid="button-confirm-delete"
+            >
+              {deletePaymentMethodMutation.isPending ? "Eliminando..." : "Eliminar"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

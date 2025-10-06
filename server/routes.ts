@@ -139,6 +139,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/auth/verify-password", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const { password } = req.body;
+      if (!password) {
+        return res.status(400).json({ error: "Contraseña requerida" });
+      }
+
+      const user = await storage.getUser(req.user.id);
+      if (!user) {
+        return res.status(404).json({ error: "Usuario no encontrado" });
+      }
+
+      const isValidPassword = await bcrypt.compare(password, user.password);
+      
+      res.json({ valid: isValidPassword });
+    } catch (error: any) {
+      console.error("Password verification error:", error);
+      res.status(500).json({ error: error.message || "Error al verificar contraseña" });
+    }
+  });
+
   app.post("/api/auth/verify-email", async (req, res) => {
     try {
       const { token } = req.body;
@@ -631,10 +656,68 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch("/api/payment-methods/:id", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const { password, lastFour, expiry } = req.body;
+      
+      if (!password) {
+        return res.status(400).json({ error: "Contraseña requerida para verificación" });
+      }
+
+      const user = await storage.getUser(req.user.id);
+      if (!user) {
+        return res.status(404).json({ error: "Usuario no encontrado" });
+      }
+
+      const isValidPassword = await bcrypt.compare(password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ error: "Contraseña incorrecta" });
+      }
+
+      const paymentMethod = await storage.getPaymentMethodById(req.params.id);
+      if (!paymentMethod) {
+        return res.status(404).json({ error: "Método de pago no encontrado" });
+      }
+
+      if (paymentMethod.userId !== req.user.id && req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para modificar este método de pago" });
+      }
+
+      const updates: Partial<{ lastFour: string; expiry: string }> = {};
+      if (lastFour) updates.lastFour = lastFour;
+      if (expiry) updates.expiry = expiry;
+
+      const updated = await storage.updatePaymentMethod(req.params.id, updates);
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al actualizar método de pago" });
+    }
+  });
+
   app.delete("/api/payment-methods/:id", authenticateUser, async (req: AuthRequest, res) => {
     try {
       if (!req.user) {
         return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const { password } = req.body;
+      
+      if (!password) {
+        return res.status(400).json({ error: "Contraseña requerida para verificación" });
+      }
+
+      const user = await storage.getUser(req.user.id);
+      if (!user) {
+        return res.status(404).json({ error: "Usuario no encontrado" });
+      }
+
+      const isValidPassword = await bcrypt.compare(password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ error: "Contraseña incorrecta" });
       }
 
       const paymentMethod = await storage.getPaymentMethodById(req.params.id);

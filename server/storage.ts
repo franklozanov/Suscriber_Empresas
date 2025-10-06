@@ -72,6 +72,7 @@ export interface IStorage {
   getPaymentMethodsByUserId(userId: string): Promise<PaymentMethod[]>;
   getPaymentMethodById(id: string): Promise<PaymentMethod | undefined>;
   createPaymentMethod(paymentMethod: InsertPaymentMethod): Promise<PaymentMethod>;
+  updatePaymentMethod(id: string, updates: Partial<PaymentMethod>): Promise<PaymentMethod>;
   deletePaymentMethod(id: string): Promise<void>;
   setDefaultPaymentMethod(userId: string, paymentMethodId: string): Promise<void>;
   
@@ -420,6 +421,15 @@ export class DatabaseStorage implements IStorage {
     const [paymentMethod] = await db
       .insert(paymentMethods)
       .values(insertPaymentMethod)
+      .returning();
+    return paymentMethod;
+  }
+
+  async updatePaymentMethod(id: string, updates: Partial<PaymentMethod>): Promise<PaymentMethod> {
+    const [paymentMethod] = await db
+      .update(paymentMethods)
+      .set(updates)
+      .where(eq(paymentMethods.id, id))
       .returning();
     return paymentMethod;
   }

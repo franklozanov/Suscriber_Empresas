@@ -1,13 +1,14 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CreditCard, Edit } from "lucide-react";
+import { CreditCard, Edit, Trash2 } from "lucide-react";
 
 interface PaymentMethodCardProps {
   last4: string;
   brand: string;
   expiryMonth: string;
   expiryYear: string;
-  onUpdate?: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }
 
 export function PaymentMethodCard({
@@ -15,7 +16,8 @@ export function PaymentMethodCard({
   brand,
   expiryMonth,
   expiryYear,
-  onUpdate,
+  onEdit,
+  onDelete,
 }: PaymentMethodCardProps) {
   return (
     <Card data-testid="card-payment-method">
@@ -33,14 +35,24 @@ export function PaymentMethodCard({
             </p>
           </div>
         </div>
-        <Button 
-          variant="outline" 
-          size="icon"
-          onClick={onUpdate}
-          data-testid="button-update-payment"
-        >
-          <Edit className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button 
+            variant="outline" 
+            size="icon"
+            onClick={onEdit}
+            data-testid="button-edit-payment"
+          >
+            <Edit className="h-4 w-4" />
+          </Button>
+          <Button 
+            variant="outline" 
+            size="icon"
+            onClick={onDelete}
+            data-testid="button-delete-payment"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );
