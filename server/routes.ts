@@ -520,32 +520,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/services", async (req, res) => {
+  app.post("/api/services", authenticateUser, async (req: AuthRequest, res) => {
     try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
       const validatedData = insertServiceSchema.parse(req.body);
       const service = await storage.createService(validatedData);
       res.status(201).json(service);
     } catch (error: any) {
-      res.status(400).json({ error: error.message || "Invalid service data" });
+      res.status(400).json({ error: error.message || "Datos de servicio inválidos" });
     }
   });
 
-  app.put("/api/services/:id", async (req, res) => {
+  app.put("/api/services/:id", authenticateUser, async (req: AuthRequest, res) => {
     try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
       const validatedData = insertServiceSchema.partial().parse(req.body);
       const service = await storage.updateService(req.params.id, validatedData);
       res.json(service);
     } catch (error: any) {
-      res.status(400).json({ error: error.message || "Failed to update service" });
+      res.status(400).json({ error: error.message || "Error al actualizar servicio" });
     }
   });
 
-  app.delete("/api/services/:id", async (req, res) => {
+  app.delete("/api/services/:id", authenticateUser, async (req: AuthRequest, res) => {
     try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
       await storage.deleteService(req.params.id);
       res.status(204).send();
     } catch (error: any) {
-      res.status(400).json({ error: error.message || "Failed to delete service" });
+      res.status(400).json({ error: error.message || "Error al eliminar servicio" });
     }
   });
 
