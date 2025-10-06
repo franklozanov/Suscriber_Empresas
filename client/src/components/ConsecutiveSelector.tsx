@@ -9,17 +9,34 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 interface ConsecutiveSelectorProps {
   value: string | null;
   onChange: (consecutive: string) => void;
+  serviceId?: string;
 }
 
-export function ConsecutiveSelector({ value, onChange }: ConsecutiveSelectorProps) {
+export function ConsecutiveSelector({ value, onChange, serviceId }: ConsecutiveSelectorProps) {
   const [selectedConsecutive, setSelectedConsecutive] = useState<string | null>(value);
 
   const { data: available, isLoading: loadingAvailable } = useQuery<string[]>({
-    queryKey: ['/api/consecutives/available'],
+    queryKey: ['/api/consecutives/available', serviceId],
+    queryFn: async () => {
+      const url = serviceId 
+        ? `/api/consecutives/available?serviceId=${serviceId}`
+        : '/api/consecutives/available';
+      const response = await fetch(url, { credentials: 'include' });
+      if (!response.ok) throw new Error('Failed to fetch available consecutives');
+      return response.json();
+    },
   });
 
   const { data: assigned, isLoading: loadingAssigned } = useQuery<string[]>({
-    queryKey: ['/api/consecutives/assigned'],
+    queryKey: ['/api/consecutives/assigned', serviceId],
+    queryFn: async () => {
+      const url = serviceId 
+        ? `/api/consecutives/assigned?serviceId=${serviceId}`
+        : '/api/consecutives/assigned';
+      const response = await fetch(url, { credentials: 'include' });
+      if (!response.ok) throw new Error('Failed to fetch assigned consecutives');
+      return response.json();
+    },
   });
 
   const isLoading = loadingAvailable || loadingAssigned;
@@ -108,10 +125,6 @@ export function ConsecutiveSelector({ value, onChange }: ConsecutiveSelectorProp
           })}
         </div>
       </ScrollArea>
-
-      <p className="text-xs text-muted-foreground">
-        Disponibles: {available?.length || 0} | Asignados: {assigned?.length || 0}
-      </p>
     </div>
   );
 }

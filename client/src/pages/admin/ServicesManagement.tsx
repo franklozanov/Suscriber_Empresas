@@ -14,6 +14,59 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
+function ConsecutiveStats({ serviceId, digits }: { serviceId: string; digits: number }) {
+  const { data: available } = useQuery<string[]>({
+    queryKey: ['/api/consecutives/available', serviceId],
+    queryFn: async () => {
+      const response = await fetch(`/api/consecutives/available?serviceId=${serviceId}`, { credentials: 'include' });
+      if (!response.ok) throw new Error('Failed to fetch');
+      return response.json();
+    },
+  });
+
+  const { data: assigned } = useQuery<string[]>({
+    queryKey: ['/api/consecutives/assigned', serviceId],
+    queryFn: async () => {
+      const response = await fetch(`/api/consecutives/assigned?serviceId=${serviceId}`, { credentials: 'include' });
+      if (!response.ok) throw new Error('Failed to fetch');
+      return response.json();
+    },
+  });
+
+  const min = Math.pow(10, digits - 1);
+  const max = Math.pow(10, digits) - 1;
+  const total = max - min + 1;
+  const assignedCount = assigned?.length || 0;
+  const availableCount = available?.length || 0;
+
+  return (
+    <div className="space-y-2">
+      <Label>Estadísticas de Consecutivos ({digits} dígitos)</Label>
+      <div className="rounded-lg border bg-muted/30 p-4">
+        <div className="grid grid-cols-3 gap-4 text-center">
+          <div>
+            <p className="text-2xl font-bold text-primary">{total}</p>
+            <p className="text-xs text-muted-foreground">Total</p>
+          </div>
+          <div>
+            <p className="text-2xl font-bold text-green-600">{availableCount}</p>
+            <p className="text-xs text-muted-foreground">Disponibles</p>
+          </div>
+          <div>
+            <p className="text-2xl font-bold text-orange-600">{assignedCount}</p>
+            <p className="text-xs text-muted-foreground">Asignados</p>
+          </div>
+        </div>
+        <div className="mt-3 pt-3 border-t">
+          <p className="text-xs text-muted-foreground text-center">
+            Rango: {min.toString().padStart(digits, '0')} - {max.toString().padStart(digits, '0')}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface Service {
   id: string;
   code: string;
@@ -25,6 +78,7 @@ interface Service {
   startDate: string;
   endDate: string;
   includes: string[];
+  consecutiveDigits: number;
 }
 
 export default function ServicesManagement() {
@@ -46,6 +100,7 @@ export default function ServicesManagement() {
     startDate: new Date().toISOString().split("T")[0],
     endDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
     includes: [],
+    consecutiveDigits: 4,
   };
 
   const [newService, setNewService] = useState<Omit<Service, "id">>(emptyService);
@@ -324,7 +379,7 @@ export default function ServicesManagement() {
                   rows={3}
                 />
               </div>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="create-price">Precio *</Label>
                   <Input
@@ -336,6 +391,18 @@ export default function ServicesManagement() {
                     placeholder="100000"
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="create-installments">Cuotas Máximas *</Label>
+                  <Input
+                    id="create-installments"
+                    type="number"
+                    value={newService.maxInstallments}
+                    onChange={(e) => setNewService({ ...newService, maxInstallments: parseInt(e.target.value) || 1 })}
+                    data-testid="input-create-installments"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="create-frequency">Frecuencia de Pago *</Label>
                   <Select
@@ -357,14 +424,20 @@ export default function ServicesManagement() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="create-installments">Cuotas Máximas *</Label>
-                  <Input
-                    id="create-installments"
-                    type="number"
-                    value={newService.maxInstallments}
-                    onChange={(e) => setNewService({ ...newService, maxInstallments: parseInt(e.target.value) || 1 })}
-                    data-testid="input-create-installments"
-                  />
+                  <Label htmlFor="create-consecutive-digits">Dígitos de Consecutivo *</Label>
+                  <Select
+                    value={newService.consecutiveDigits.toString()}
+                    onValueChange={(value) => setNewService({ ...newService, consecutiveDigits: parseInt(value) })}
+                  >
+                    <SelectTrigger data-testid="select-create-consecutive-digits">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="2">2 dígitos (10-99)</SelectItem>
+                      <SelectItem value="3">3 dígitos (100-999)</SelectItem>
+                      <SelectItem value="4">4 dígitos (1000-9999)</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -464,7 +537,7 @@ export default function ServicesManagement() {
                     rows={3}
                   />
                 </div>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="edit-price">Precio *</Label>
                     <Input
@@ -475,6 +548,18 @@ export default function ServicesManagement() {
                       data-testid="input-edit-price"
                     />
                   </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-installments">Cuotas Máximas *</Label>
+                    <Input
+                      id="edit-installments"
+                      type="number"
+                      value={selectedService.maxInstallments}
+                      onChange={(e) => setSelectedService({ ...selectedService, maxInstallments: parseInt(e.target.value) || 1 })}
+                      data-testid="input-edit-installments"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="edit-frequency">Frecuencia de Pago *</Label>
                     <Select
@@ -496,14 +581,20 @@ export default function ServicesManagement() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="edit-installments">Cuotas Máximas *</Label>
-                    <Input
-                      id="edit-installments"
-                      type="number"
-                      value={selectedService.maxInstallments}
-                      onChange={(e) => setSelectedService({ ...selectedService, maxInstallments: parseInt(e.target.value) || 1 })}
-                      data-testid="input-edit-installments"
-                    />
+                    <Label htmlFor="edit-consecutive-digits">Dígitos de Consecutivo *</Label>
+                    <Select
+                      value={selectedService.consecutiveDigits.toString()}
+                      onValueChange={(value) => setSelectedService({ ...selectedService, consecutiveDigits: parseInt(value) })}
+                    >
+                      <SelectTrigger data-testid="select-edit-consecutive-digits">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="2">2 dígitos (10-99)</SelectItem>
+                        <SelectItem value="3">3 dígitos (100-999)</SelectItem>
+                        <SelectItem value="4">4 dígitos (1000-9999)</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
@@ -538,6 +629,9 @@ export default function ServicesManagement() {
                     rows={4}
                   />
                 </div>
+                
+                <ConsecutiveStats serviceId={selectedService.id} digits={selectedService.consecutiveDigits} />
+                
                 <div className="flex justify-end gap-3 pt-4">
                   <Button
                     variant="outline"

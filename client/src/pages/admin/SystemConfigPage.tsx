@@ -581,9 +581,9 @@ export default function SystemConfigPage() {
           <TabsContent value="consecutive">
             <Card data-testid="card-consecutive-config">
               <CardHeader>
-                <CardTitle>Configuración de Consecutivos</CardTitle>
+                <CardTitle>Configuración de Consecutivos (Obsoleto)</CardTitle>
                 <CardDescription>
-                  Define el número de dígitos para los consecutivos de suscripciones
+                  Esta configuración global ya no se utiliza. Cada servicio ahora tiene su propia configuración de dígitos de consecutivo que se establece al crear o editar el servicio.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -626,17 +626,20 @@ export default function SystemConfigPage() {
                   </RadioGroup>
                 </div>
 
-                <div className="rounded-lg bg-muted p-4 space-y-2">
-                  <h4 className="font-medium text-sm">Información importante:</h4>
-                  <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                <div className="rounded-lg bg-amber-100 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 p-4 space-y-2">
+                  <h4 className="font-medium text-sm text-amber-900 dark:text-amber-200">⚠️ Configuración Obsoleta</h4>
+                  <ul className="text-sm text-amber-800 dark:text-amber-300 space-y-1 list-disc list-inside">
                     <li>
-                      El cambio afectará únicamente a las nuevas suscripciones
+                      Esta configuración ya no se utiliza en el sistema
                     </li>
                     <li>
-                      Las suscripciones existentes mantendrán sus consecutivos actuales
+                      Cada servicio ahora define su propio número de dígitos de consecutivo (2, 3 o 4)
                     </li>
                     <li>
-                      Con {consecutiveDigits} dígitos, podrás asignar hasta {Math.pow(10, consecutiveDigits).toLocaleString()} consecutivos únicos
+                      Los consecutivos son específicos por servicio, permitiendo diferentes rangos para cada uno
+                    </li>
+                    <li>
+                      Configure los dígitos de consecutivo al crear o editar un servicio en el módulo de Servicios
                     </li>
                   </ul>
                 </div>

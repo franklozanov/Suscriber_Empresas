@@ -26,13 +26,15 @@ Authentication is based on email/password, with session management using httpOnl
 
 ## UI/UX Decisions
 
-The UI features a collapsible sidebar navigation. Service detail pages display active subscriptions with progress bars for payments and installments. Subscription cards prioritize service name and code, with reduced text sizes for details. The "Mis Suscripciones Activas" section on the Products page displays comprehensive service information. Profile management includes personal info, security tabs (password change, 2FA, session management, account deletion), and notification/communication preferences. A consecutive selection system is integrated for subscription numbering, allowing administrators to configure digit range.
+The UI features a collapsible sidebar navigation. Service detail pages display active subscriptions with progress bars for payments and installments. Subscription cards prioritize service name and code, with reduced text sizes for details. The "Mis Suscripciones Activas" section on the Products page displays comprehensive service information. Profile management includes personal info, security tabs (password change, 2FA, session management, account deletion), and notification/communication preferences. 
+
+**Consecutive Numbering System:** Each service has its own consecutive number configuration (2, 3, or 4 digits), configured at service creation/editing. Consecutives are service-specific, meaning each service has its own range of available/assigned numbers. Administrators see consecutive statistics (total, available, assigned) when editing a service. Clients see a simplified consecutive selector without counters during subscription.
 
 **Multiple Subscriptions:** Customers can subscribe multiple times to the same service. Each subscription card for active services includes an "Agregar Suscripción Adicional" (Add Additional Subscription) button that opens the subscription modal for consecutive selection and initial payment, enabling customers to manage multiple parallel subscriptions to the same service with different consecutive numbers.
 
 ### Admin Portal Features
 *   **User Management:** View, search, and edit all system users (including admins and clients) with role-based filtering
-*   **Service Management:** Complete CRUD operations for services with all parameters (name, code, description, price, payment frequency, installments, dates, includes)
+*   **Service Management:** Complete CRUD operations for services with all parameters (name, code, description, price, payment frequency, installments, dates, includes, consecutive digits). Each service has its own consecutive digit configuration (2, 3, or 4 digits) that determines the range of available consecutive numbers for that specific service. Consecutive statistics (total, available, assigned) are displayed when editing a service.
 *   **Client Management:** Dedicated client view with search, edit capabilities, and access to client subscriptions
 *   **Client Subscription View:** Detailed view of all subscriptions for a specific client, showing payment progress, installment status, and subscription details
 *   **Manual Payment Registration:** Administrators can register payments received via alternative methods (transfer, cash, check, consignation) with automatic calculation of installments covered and date advancement

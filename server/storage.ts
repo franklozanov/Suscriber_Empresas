@@ -887,11 +887,18 @@ export class DatabaseStorage implements IStorage {
     return configs;
   }
 
-  async getAvailableConsecutives(): Promise<string[]> {
-    const config = await this.getSystemConfig('consecutiveDigits');
-    const digits = config ? parseInt(config.value) : 4;
+  async getAvailableConsecutives(serviceId?: string): Promise<string[]> {
+    let digits = 4;
     
-    const assigned = await this.getAssignedConsecutives();
+    if (serviceId) {
+      const service = await this.getServiceById(serviceId);
+      digits = service?.consecutiveDigits || 4;
+    } else {
+      const config = await this.getSystemConfig('consecutiveDigits');
+      digits = config ? parseInt(config.value) : 4;
+    }
+    
+    const assigned = await this.getAssignedConsecutives(serviceId);
     const assignedSet = new Set(assigned);
     
     const min = Math.pow(10, digits - 1);
@@ -908,11 +915,16 @@ export class DatabaseStorage implements IStorage {
     return available;
   }
 
-  async getAssignedConsecutives(): Promise<string[]> {
-    const results = await db
+  async getAssignedConsecutives(serviceId?: string): Promise<string[]> {
+    let query = db
       .select({ consecutive: subscriptions.consecutive })
-      .from(subscriptions)
-      .where(sql`${subscriptions.consecutive} IS NOT NULL`);
+      .from(subscriptions);
+    
+    if (serviceId) {
+      query = query.where(eq(subscriptions.serviceId, serviceId));
+    }
+    
+    const results = await query;
     
     return results.map(r => r.consecutive!).filter(Boolean);
   }

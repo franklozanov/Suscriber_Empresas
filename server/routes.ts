@@ -1515,7 +1515,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Consecutives routes
   app.get("/api/consecutives/available", authenticateUser, async (req: AuthRequest, res) => {
     try {
-      const available = await storage.getAvailableConsecutives();
+      const { serviceId } = req.query;
+      const available = await storage.getAvailableConsecutives(serviceId as string | undefined);
       res.json(available);
     } catch (error: any) {
       res.status(500).json({ error: error.message || "Error al obtener consecutivos disponibles" });
@@ -1524,7 +1525,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/consecutives/assigned", authenticateUser, async (req: AuthRequest, res) => {
     try {
-      const assigned = await storage.getAssignedConsecutives();
+      const { serviceId } = req.query;
+      const assigned = await storage.getAssignedConsecutives(serviceId as string | undefined);
       res.json(assigned);
     } catch (error: any) {
       res.status(500).json({ error: error.message || "Error al obtener consecutivos asignados" });

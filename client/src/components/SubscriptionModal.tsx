@@ -132,6 +132,7 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
           <ConsecutiveSelector
             value={consecutive}
             onChange={setConsecutive}
+            serviceId={product.id}
           />
 
           <div className="space-y-2">

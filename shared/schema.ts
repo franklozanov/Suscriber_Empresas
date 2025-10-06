@@ -57,6 +57,7 @@ export const services = pgTable("services", {
   endDate: timestamp("end_date").notNull(),
   includes: text("includes").array().notNull().default(sql`ARRAY[]::text[]`),
   gracePeriodDays: integer("grace_period_days").notNull().default(3),
+  consecutiveDigits: integer("consecutive_digits").notNull().default(4),
 });
 
 export const insertServiceSchema = createInsertSchema(services).omit({
