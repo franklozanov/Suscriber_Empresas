@@ -86,7 +86,16 @@ export default function PaymentCheckout() {
       setIsProcessing(false);
       setProcessingStep("");
     },
-    onError: (error: Error) => {
+    onError: async (error: Error) => {
+      try {
+        await apiRequest("PATCH", `/api/subscriptions/${subscriptionId}`, {
+          status: "inactive"
+        });
+        queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/my-subscriptions"] });
+      } catch (updateError) {
+        console.error("Error updating subscription status:", updateError);
+      }
+      
       setPaymentError(error.message);
       setIsProcessing(false);
       setProcessingStep("");
@@ -175,13 +184,28 @@ export default function PaymentCheckout() {
     setLocation(`/service/${subscription.serviceId}`);
   };
 
-  const handleCancelPayment = () => {
-    toast({
-      title: "Pago cancelado",
-      description: "El pago no se completó. Puedes intentarlo nuevamente desde tus suscripciones.",
-      variant: "destructive",
-    });
-    setLocation("/products");
+  const handleCancelPayment = async () => {
+    try {
+      await apiRequest("PATCH", `/api/subscriptions/${subscription.id}`, {
+        status: "inactive"
+      });
+      
+      queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/my-subscriptions"] });
+      
+      toast({
+        title: "Pago cancelado",
+        description: "La suscripción quedó inactiva. Puedes completar el pago cuando desees.",
+        variant: "destructive",
+      });
+      setLocation("/products");
+    } catch (error) {
+      console.error("Error updating subscription:", error);
+      toast({
+        title: "Error",
+        description: "Hubo un problema al cancelar. Intenta nuevamente.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleRetryPayment = () => {
