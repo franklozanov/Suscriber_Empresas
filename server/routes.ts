@@ -735,7 +735,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         validatedData.amount,
         validatedData.paymentMethod,
         paymentDate,
-        validatedData.transactionId
+        validatedData.transactionId,
+        validatedData.notes
       );
       
       res.status(201).json(result);

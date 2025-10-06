@@ -22,8 +22,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Loader2, DollarSign } from "lucide-react";
+import { ArrowLeft, Loader2, DollarSign, History } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -34,6 +35,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { PaymentHistoryModal } from "@/components/PaymentHistoryModal";
 
 export default function ClientSubscriptions() {
   const [, params] = useRoute("/admin/clients/:id/subscriptions");
@@ -42,12 +44,14 @@ export default function ClientSubscriptions() {
   const userId = params?.id;
 
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
   const [selectedSubscription, setSelectedSubscription] = useState<Subscription | null>(null);
   const [paymentData, setPaymentData] = useState({
     amount: "",
     paymentMethod: "transferencia",
     paymentDate: "",
     transactionId: "",
+    notes: "",
   });
 
   const { data: client, isLoading: clientLoading } = useQuery<User>({
@@ -71,6 +75,7 @@ export default function ClientSubscriptions() {
       paymentMethod: string;
       paymentDate?: string;
       transactionId?: string;
+      notes?: string;
     }) => {
       const response = await fetch("/api/admin/payments/manual", {
         method: "POST",
@@ -97,6 +102,7 @@ export default function ClientSubscriptions() {
         paymentMethod: "transferencia",
         paymentDate: "",
         transactionId: "",
+        notes: "",
       });
     },
     onError: (error: Error) => {
@@ -116,8 +122,14 @@ export default function ClientSubscriptions() {
       paymentMethod: "transferencia",
       paymentDate: new Date().toISOString().split('T')[0],
       transactionId: "",
+      notes: "",
     });
     setPaymentDialogOpen(true);
+  };
+
+  const handleOpenHistoryDialog = (subscription: Subscription) => {
+    setSelectedSubscription(subscription);
+    setHistoryDialogOpen(true);
   };
 
   const handleProcessManualPayment = () => {
@@ -129,6 +141,7 @@ export default function ClientSubscriptions() {
       paymentMethod: paymentData.paymentMethod,
       paymentDate: paymentData.paymentDate || undefined,
       transactionId: paymentData.transactionId || undefined,
+      notes: paymentData.notes || undefined,
     });
   };
 
@@ -284,7 +297,13 @@ export default function ClientSubscriptions() {
                               <DollarSign className="h-4 w-4 mr-1" />
                               Registrar Pago
                             </Button>
-                            <Button size="sm" variant="outline" data-testid={`button-view-payments-${subscription.id}`}>
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              onClick={() => handleOpenHistoryDialog(subscription)}
+                              data-testid={`button-view-payments-${subscription.id}`}
+                            >
+                              <History className="h-4 w-4 mr-1" />
                               Ver Pagos
                             </Button>
                           </div>
@@ -367,6 +386,17 @@ export default function ClientSubscriptions() {
                   data-testid="input-transaction-id"
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="notes">Notas (opcional)</Label>
+                <Textarea
+                  id="notes"
+                  value={paymentData.notes}
+                  onChange={(e) => setPaymentData({ ...paymentData, notes: e.target.value })}
+                  placeholder="Agregar observaciones sobre este pago..."
+                  rows={3}
+                  data-testid="input-payment-notes"
+                />
+              </div>
             </div>
           )}
           <DialogFooter>
@@ -394,6 +424,19 @@ export default function ClientSubscriptions() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Payment History Modal */}
+      {selectedSubscription && (
+        <PaymentHistoryModal
+          open={historyDialogOpen}
+          onClose={() => {
+            setHistoryDialogOpen(false);
+            setSelectedSubscription(null);
+          }}
+          subscriptionId={selectedSubscription.id}
+          serviceName={getServiceById(selectedSubscription.serviceId)?.name || "Servicio"}
+        />
+      )}
     </div>
   );
 }

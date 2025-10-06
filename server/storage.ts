@@ -411,7 +411,8 @@ export class DatabaseStorage implements IStorage {
     amount: string, 
     paymentMethod: string, 
     paymentDate?: Date, 
-    transactionId?: string
+    transactionId?: string,
+    notes?: string
   ): Promise<{ payment: Payment; subscription: Subscription }> {
     // Use transaction to ensure atomicity
     return await db.transaction(async (tx) => {
@@ -454,6 +455,7 @@ export class DatabaseStorage implements IStorage {
           paymentMethod: paymentMethod,
           transactionId: transactionId || null,
           paymentDate: paymentDate || new Date(),
+          notes: notes || null,
         })
         .returning();
 

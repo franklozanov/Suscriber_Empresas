@@ -107,6 +107,7 @@ export const payments = pgTable("payments", {
   status: text("status").notNull().default("completed"),
   paymentMethod: text("payment_method"),
   transactionId: text("transaction_id"),
+  notes: text("notes"),
 });
 
 export const insertPaymentSchema = createInsertSchema(payments).omit({
