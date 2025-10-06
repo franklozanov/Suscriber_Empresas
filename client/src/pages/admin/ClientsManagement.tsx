@@ -42,13 +42,13 @@ export default function ClientsManagement() {
   const [selectedClient, setSelectedClient] = useState<User | null>(null);
 
   const { data: clients = [], isLoading } = useQuery<User[]>({
-    queryKey: ["/api/users"],
+    queryKey: ["/api/admin/users"],
     select: (users) => users.filter(u => u.role === "user"),
   });
 
   const updateClientMutation = useMutation({
     mutationFn: async (data: { id: string; updates: Partial<User> }) => {
-      const response = await fetch(`/api/users/${data.id}`, {
+      const response = await fetch(`/api/admin/users/${data.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data.updates),
@@ -61,7 +61,7 @@ export default function ClientsManagement() {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
       toast({
         title: "Cliente actualizado",
         description: "La información del cliente se actualizó correctamente",
