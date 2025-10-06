@@ -5,7 +5,7 @@ import { insertServiceSchema, insertSubscriptionSchema, updateSubscriptionSchema
 import { authenticateUser, generateToken, requireAnyPermission, type AuthRequest } from "./middleware/authMiddleware";
 import bcrypt from "bcrypt";
 import { nanoid } from "nanoid";
-import { sendVerificationEmail, sendWelcomeEmail } from "./services/emailService";
+import { sendVerificationEmail, sendWelcomeEmail, sendPaymentReminderEmail } from "./services/emailService";
 
 async function createAuditLog(
   userId: string | null,
@@ -850,6 +850,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       const statusCode = error.message?.includes("not found") ? 404 : 500;
       res.status(statusCode).json({ error: error.message || "Error al reactivar suscripción" });
+    }
+  });
+
+  app.post("/api/admin/subscriptions/send-payment-reminders", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      if (req.user.role !== "admin") {
+        return res.status(403).json({ error: "No tienes permiso para realizar esta acción" });
+      }
+
+      const { daysBefore = 3 } = req.body;
+      
+      const subscriptionsNeedingReminder = await storage.getSubscriptionsNeedingReminder(daysBefore);
+      
+      const results = {
+        sent: 0,
+        failed: 0,
+        errors: [] as string[],
+      };
+
+      for (const { subscription, service, user } of subscriptionsNeedingReminder) {
+        try {
+          const nextPaymentDate = new Date(subscription.nextPaymentDate);
+          const cutoffDate = new Date(nextPaymentDate);
+          cutoffDate.setDate(cutoffDate.getDate() + service.gracePeriodDays);
+
+          const formatter = new Intl.NumberFormat('es-CO', {
+            style: 'currency',
+            currency: 'COP',
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0,
+          });
+
+          await sendPaymentReminderEmail(
+            user.email,
+            user.username,
+            service.name,
+            subscription.nextPaymentDate,
+            cutoffDate.toISOString(),
+            formatter.format(parseFloat(service.price)),
+            subscription.id
+          );
+
+          results.sent++;
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push(`Suscripción ${subscription.id}: ${error.message}`);
+        }
+      }
+      
+      await createAuditLog(
+        req.user.id,
+        'send_payment_reminders',
+        'subscription',
+        null,
+        `Admin ${req.user.email} envió ${results.sent} recordatorio(s) de pago (${results.failed} fallidos)`,
+        req
+      );
+      
+      res.json({
+        message: `Se enviaron ${results.sent} recordatorio(s) de pago`,
+        ...results,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al enviar recordatorios" });
     }
   });
 

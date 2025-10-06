@@ -377,3 +377,197 @@ export async function sendWelcomeEmail(email: string, username: string) {
     throw error;
   }
 }
+
+export async function sendPaymentReminderEmail(
+  email: string,
+  username: string,
+  serviceName: string,
+  nextPaymentDate: string,
+  cutoffDate: string,
+  amount: string,
+  subscriptionId: number
+) {
+  const paymentUrl = `${APP_URL}/payment/${subscriptionId}`;
+  
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return new Intl.DateTimeFormat('es-CO', {
+      timeZone: 'America/Bogota',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric'
+    }).format(date);
+  };
+
+  try {
+    const { data, error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: email,
+      subject: `${APP_NAME} - Recordatorio de Pago Próximo`,
+      html: `
+        <!DOCTYPE html>
+        <html lang="es">
+        <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Recordatorio de Pago</title>
+          <style>
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+              line-height: 1.6;
+              color: #333;
+              max-width: 600px;
+              margin: 0 auto;
+              padding: 20px;
+            }
+            .container {
+              background-color: #f9fafb;
+              border-radius: 8px;
+              padding: 40px;
+              margin: 20px 0;
+            }
+            .header {
+              text-align: center;
+              margin-bottom: 30px;
+            }
+            .header h1 {
+              color: #1f2937;
+              margin: 0;
+              font-size: 24px;
+            }
+            .content {
+              background-color: white;
+              border-radius: 6px;
+              padding: 30px;
+              box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            }
+            .button {
+              display: inline-block;
+              background-color: #2563eb;
+              color: white;
+              text-decoration: none;
+              padding: 12px 32px;
+              border-radius: 6px;
+              margin: 20px 0;
+              font-weight: 600;
+            }
+            .button:hover {
+              background-color: #1d4ed8;
+            }
+            .footer {
+              margin-top: 30px;
+              text-align: center;
+              color: #6b7280;
+              font-size: 14px;
+            }
+            .payment-details {
+              background-color: #f0f9ff;
+              border-left: 4px solid #2563eb;
+              padding: 20px;
+              margin: 20px 0;
+              border-radius: 4px;
+            }
+            .payment-details .row {
+              display: flex;
+              justify-content: space-between;
+              margin: 10px 0;
+              padding: 8px 0;
+              border-bottom: 1px solid #e5e7eb;
+            }
+            .payment-details .row:last-child {
+              border-bottom: none;
+            }
+            .payment-details .label {
+              font-weight: 500;
+              color: #6b7280;
+            }
+            .payment-details .value {
+              font-weight: 600;
+              color: #1f2937;
+            }
+            .amount {
+              font-size: 24px;
+              color: #2563eb;
+              font-weight: bold;
+            }
+            .warning {
+              background-color: #fef3c7;
+              border-left: 4px solid #f59e0b;
+              padding: 12px;
+              margin: 20px 0;
+              border-radius: 4px;
+              font-size: 14px;
+            }
+            .critical {
+              background-color: #fee2e2;
+              border-left: 4px solid #dc2626;
+              padding: 12px;
+              margin: 20px 0;
+              border-radius: 4px;
+              font-size: 14px;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <h1>💳 Recordatorio de Pago</h1>
+            </div>
+            <div class="content">
+              <h2>Hola, ${username}</h2>
+              <p>Te recordamos que tienes un pago próximo para tu suscripción.</p>
+              
+              <div class="payment-details">
+                <div class="row">
+                  <span class="label">Servicio:</span>
+                  <span class="value">${serviceName}</span>
+                </div>
+                <div class="row">
+                  <span class="label">Fecha de Pago:</span>
+                  <span class="value" style="color: #059669;">${formatDate(nextPaymentDate)}</span>
+                </div>
+                <div class="row">
+                  <span class="label">Fecha de Corte:</span>
+                  <span class="value" style="color: #dc2626;">${formatDate(cutoffDate)}</span>
+                </div>
+                <div class="row">
+                  <span class="label">Monto:</span>
+                  <span class="amount">${amount}</span>
+                </div>
+              </div>
+              
+              <div class="warning">
+                <strong>⚠️ Importante:</strong> Recuerda realizar tu pago antes de la fecha de corte para evitar la suspensión del servicio.
+              </div>
+              
+              <div style="text-align: center;">
+                <a href="${paymentUrl}" class="button">Realizar Pago Ahora</a>
+              </div>
+              
+              <p>O copia y pega este enlace en tu navegador:</p>
+              <p style="word-break: break-all; color: #2563eb; font-size: 14px;">${paymentUrl}</p>
+              
+              <p style="margin-top: 30px;">Si ya realizaste el pago, puedes ignorar este mensaje. El sistema puede tomar unos minutos en actualizar el estado de tu pago.</p>
+            </div>
+            <div class="footer">
+              <p>Este es un correo automático, por favor no respondas a este mensaje.</p>
+              <p>&copy; ${new Date().getFullYear()} ${APP_NAME}. Todos los derechos reservados.</p>
+            </div>
+          </div>
+        </body>
+        </html>
+      `,
+    });
+
+    if (error) {
+      console.error('Error sending payment reminder email:', error);
+      throw new Error('Failed to send payment reminder email');
+    }
+
+    console.log('Payment reminder email sent successfully:', data);
+    return data;
+  } catch (error) {
+    console.error('Error in sendPaymentReminderEmail:', error);
+    throw error;
+  }
+}

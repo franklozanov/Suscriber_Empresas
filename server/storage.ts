@@ -74,6 +74,7 @@ export interface IStorage {
   updateSubscription(id: string, updates: UpdateSubscription): Promise<Subscription>;
   suspendOverdueSubscriptions(): Promise<{ suspended: number; subscriptions: Subscription[]; skipped: number; errors: string[] }>;
   reactivateSubscription(subscriptionId: string): Promise<Subscription>;
+  getSubscriptionsNeedingReminder(daysBefore?: number): Promise<Array<{ subscription: Subscription; service: Service; user: User }>>;
   
   // Payment methods
   getPaymentsBySubscriptionId(subscriptionId: string): Promise<Payment[]>;
@@ -429,6 +430,54 @@ export class DatabaseStorage implements IStorage {
       .returning();
 
     return subscription;
+  }
+
+  async getSubscriptionsNeedingReminder(daysBefore: number = 3): Promise<Array<{
+    subscription: Subscription;
+    service: Service;
+    user: User;
+  }>> {
+    const now = new Date();
+    const targetDate = new Date(now);
+    targetDate.setDate(targetDate.getDate() + daysBefore);
+    
+    // Get all active subscriptions with their services and users
+    const results = await db
+      .select({
+        subscription: subscriptions,
+        service: services,
+        user: users,
+      })
+      .from(subscriptions)
+      .leftJoin(services, eq(subscriptions.serviceId, services.id))
+      .leftJoin(users, eq(subscriptions.userId, users.id))
+      .where(eq(subscriptions.status, "active"));
+
+    const subscriptionsNeedingReminder = [];
+
+    for (const { subscription, service, user } of results) {
+      if (!subscription.nextPaymentDate || !service || !user) {
+        continue;
+      }
+
+      const nextPaymentDate = new Date(subscription.nextPaymentDate);
+      
+      if (isNaN(nextPaymentDate.getTime())) {
+        continue;
+      }
+
+      const daysUntilPayment = Math.ceil((nextPaymentDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      
+      if (daysUntilPayment <= daysBefore && daysUntilPayment >= 0) {
+        subscriptionsNeedingReminder.push({
+          subscription,
+          service,
+          user,
+        });
+      }
+    }
+
+    return subscriptionsNeedingReminder;
   }
 
   // Payment methods

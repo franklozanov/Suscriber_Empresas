@@ -1,15 +1,75 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Package, CreditCard, TrendingUp, Calendar } from "lucide-react";
+import { Users, Package, CreditCard, TrendingUp, Calendar, Bell, AlertCircle, Loader2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
 export default function AdminDashboardPage() {
+  const { toast } = useToast();
+  const [reminderDialogOpen, setReminderDialogOpen] = useState(false);
+  const [daysBefore, setDaysBefore] = useState("3");
+
   const { data: stats, isLoading } = useQuery<any>({
     queryKey: ["/api/admin/stats"],
   });
+
+  const sendRemindersMutation = useMutation({
+    mutationFn: async (days: number) => {
+      const response = await fetch("/api/admin/subscriptions/send-payment-reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ daysBefore: days }),
+        credentials: "include",
+      });
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(error || "Error al enviar recordatorios");
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Recordatorios enviados",
+        description: `Se enviaron ${data.sent} recordatorio(s) de pago exitosamente${data.failed > 0 ? `. ${data.failed} fallidos` : ''}`,
+      });
+      setReminderDialogOpen(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al enviar recordatorios",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSendReminders = () => {
+    const days = parseInt(daysBefore);
+    if (isNaN(days) || days < 1 || days > 30) {
+      toast({
+        title: "Error",
+        description: "Por favor ingresa un número válido entre 1 y 30 días",
+        variant: "destructive",
+      });
+      return;
+    }
+    sendRemindersMutation.mutate(days);
+  };
 
   const formatCurrency = (value: string | number) => {
     const numValue = typeof value === "string" ? parseFloat(value) : value;
@@ -203,6 +263,100 @@ export default function AdminDashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Bell className="h-5 w-5" />
+                Recordatorios de Pago
+              </CardTitle>
+              <CardDescription>
+                Enviar recordatorios automáticos a clientes con pagos próximos
+              </CardDescription>
+            </div>
+            <Button
+              onClick={() => setReminderDialogOpen(true)}
+              data-testid="button-send-reminders"
+            >
+              <Bell className="h-4 w-4 mr-2" />
+              Enviar Recordatorios
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            <div className="flex items-start gap-3 p-4 rounded-lg border bg-muted/50">
+              <AlertCircle className="h-5 w-5 text-muted-foreground mt-0.5" />
+              <div className="flex-1 space-y-1">
+                <p className="text-sm font-medium">
+                  Recordatorios automáticos por correo electrónico
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Se enviarán recordatorios a todos los clientes con suscripciones activas cuyo próximo pago esté dentro del período especificado. Los correos incluyen el monto a pagar, la fecha de vencimiento y el período de gracia.
+                </p>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Dialog open={reminderDialogOpen} onOpenChange={setReminderDialogOpen}>
+        <DialogContent data-testid="dialog-send-reminders">
+          <DialogHeader>
+            <DialogTitle>Enviar Recordatorios de Pago</DialogTitle>
+            <DialogDescription>
+              Configura cuántos días antes del pago programado se deben enviar los recordatorios
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="daysBefore">Días antes del próximo pago</Label>
+              <Input
+                id="daysBefore"
+                type="number"
+                min="1"
+                max="30"
+                value={daysBefore}
+                onChange={(e) => setDaysBefore(e.target.value)}
+                placeholder="3"
+                data-testid="input-days-before"
+              />
+              <p className="text-xs text-muted-foreground">
+                Se enviarán recordatorios a todas las suscripciones activas con pagos programados dentro de los próximos {daysBefore || "N"} días
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setReminderDialogOpen(false)}
+              disabled={sendRemindersMutation.isPending}
+              data-testid="button-cancel-reminders"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleSendReminders}
+              disabled={sendRemindersMutation.isPending}
+              data-testid="button-confirm-reminders"
+            >
+              {sendRemindersMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Enviando...
+                </>
+              ) : (
+                <>
+                  <Bell className="h-4 w-4 mr-2" />
+                  Enviar Recordatorios
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
