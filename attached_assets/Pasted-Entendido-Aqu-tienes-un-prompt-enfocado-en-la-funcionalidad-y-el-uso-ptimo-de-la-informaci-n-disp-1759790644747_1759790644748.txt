@@ -1,0 +1,22 @@
+Entendido. Aquí tienes un prompt enfocado en la funcionalidad y el uso óptimo de la información disponible para generar dashboards personalizados al iniciar sesión en el portal de empleados:
+
+Prompt de Generación de Dashboard Personalizado
+Objetivo: Crear un proceso que, al ingresar al portal de empleados, genere dinámicamente el dashboard más relevante y útil para el usuario, basándose en su rol. Se debe asumir que ya se tiene acceso a toda la información histórica y actual del negocio con la que se viene trabajando.
+
+Instrucción para el Sistema:
+
+Diseña la lógica y la interfaz del dashboard que se mostrará inmediatamente después de que un usuario inicie sesión. Para cada uno de los siguientes roles, identifica y prioriza los 3 a 5 indicadores clave de rendimiento (KPIs) más importantes y las visualizaciones más frecuentes para la toma de decisiones.
+
+Rol de Usuario	Título del Dashboard	Indicadores Clave y Visualizaciones Prioritarias
+Super Administrador	Visión Estratégica Global	1. Salud General del Negocio: Ingresos totales vs. meta (visualización de velocímetro o barra de progreso). 2. Rendimiento de Centros de Trabajo: Clasificación de centros por ingresos y eficiencia (tabla y mapa interactivo). 3. Tendencias Financieras: Comparativa mes a mes de gastos operativos vs. ingresos (gráfico de líneas). 4. Adopción del Sistema: Uso y actividad por usuario y módulo (gráfico de barras).
+Administrador de Centro de Trabajo	Gestión Operativa del Centro	1. Ventas del Centro Hoy: Ingresos y número de transacciones en tiempo real vs. promedio (tarjetas grandes y gráfico de velas). 2. Rendimiento del Equipo: Clasificación de vendedores por monto de venta y efectividad (tabla de líderes). 3. Inventario Crítico: Artículos con bajo stock o alta rotación que requieren acción (lista filtrable). 4. Satisfacción del Cliente (NPS/CSAT): Puntuación promedio y comentarios recientes (tarjeta de métrica y lista de texto).
+Vendedor	Mi Rendimiento y Oportunidades	1. Progreso de Meta Personal: Porcentaje de avance de la meta de ventas mensual (anillo de progreso). 2. Actividad y Conversión: Número de contactos, cotizaciones enviadas y conversiones realizadas hoy/semana (gráficos de embudo o barras). 3. Próximas Acciones: Recordatorios de seguimiento y tareas pendientes (lista de tareas prioritarias). 4. Historial de Ventas Propias: Desglose de ventas por producto o servicio (gráfico de pastel).
+
+Export to Sheets
+Consideraciones Clave:
+
+Usabilidad: El dashboard debe ser visualmente limpio y los datos deben cargarse rápidamente, mostrando la información más reciente y relevante de forma predeterminada.
+
+Interactividad: Cada KPI debe ser seleccionable para mostrar un desglose detallado o el historial subyacente (ej. hacer clic en "Ingresos Totales" para ver el detalle por día).
+
+Enfoque de la Información: El sistema debe utilizar la información ya existente (ventas, inventario, usuarios, etc.) para calcular estos indicadores sin requerir nuevas fuentes de datos.
