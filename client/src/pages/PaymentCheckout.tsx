@@ -6,10 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { CardPaymentForm, CardData } from "@/components/CardPaymentForm";
 import { ArrowLeft, CreditCard, CheckCircle2, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { formatCurrencyCOP, formatCurrencyInput, parseCurrencyInput } from "@/lib/utils";
 import type { Subscription, Service, PaymentMethod } from "@shared/schema";
 
 export default function PaymentCheckout() {
@@ -31,6 +34,8 @@ export default function PaymentCheckout() {
   const [processingStep, setProcessingStep] = useState<string>("");
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [customAmountInput, setCustomAmountInput] = useState<string>("");
+  const [paidAmountValue, setPaidAmountValue] = useState<number>(0);
 
   const { data: subscription, isLoading: subscriptionLoading } = useQuery<Subscription>({
     queryKey: ["/api/subscriptions", subscriptionId],
@@ -121,13 +126,21 @@ export default function PaymentCheckout() {
   const remainingAmount = totalAmount - paidAmount;
   const remainingInstallments = subscription.totalInstallments - subscription.paidInstallments;
   const suggestedAmount = remainingInstallments > 0 ? remainingAmount / remainingInstallments : remainingAmount;
+  const minPaymentAmount = remainingInstallments > 1 ? remainingAmount / remainingInstallments : remainingAmount;
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      minimumFractionDigits: 0,
-    }).format(amount);
+  useEffect(() => {
+    if (subscription) {
+      const formatted = formatCurrencyInput(suggestedAmount.toFixed(2));
+      setCustomAmountInput(formatted);
+      setPaidAmountValue(suggestedAmount);
+    }
+  }, [subscription, suggestedAmount]);
+
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    const formatted = formatCurrencyInput(value);
+    setCustomAmountInput(formatted);
+    setPaidAmountValue(parseCurrencyInput(formatted));
   };
 
   const handlePayment = async () => {
@@ -135,6 +148,24 @@ export default function PaymentCheckout() {
       toast({
         title: "Método de pago requerido",
         description: "Por favor ingresa los datos de tu tarjeta o selecciona un método guardado",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (paidAmountValue < minPaymentAmount) {
+      toast({
+        title: "Monto insuficiente",
+        description: `El monto mínimo de pago es ${formatCurrencyCOP(minPaymentAmount, 2)}`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (paidAmountValue > remainingAmount) {
+      toast({
+        title: "Monto excesivo",
+        description: `El monto no puede exceder el saldo restante de ${formatCurrencyCOP(remainingAmount, 2)}`,
         variant: "destructive",
       });
       return;
@@ -168,7 +199,7 @@ export default function PaymentCheckout() {
 
     processPaymentMutation.mutate({
       subscriptionId: subscription.id,
-      amount: suggestedAmount.toString(),
+      amount: paidAmountValue.toFixed(2),
     });
   };
 
@@ -257,7 +288,7 @@ export default function PaymentCheckout() {
               </div>
               <h2 className="text-2xl font-bold">¡Pago exitoso!</h2>
               <p className="text-muted-foreground">
-                Tu pago de {formatCurrency(suggestedAmount)} ha sido procesado correctamente
+                Tu pago de {formatCurrencyCOP(paidAmountValue, 2)} ha sido procesado correctamente
               </p>
               <Button onClick={handleBackToService} className="w-full" data-testid="button-back-to-service">
                 Volver al servicio
@@ -360,36 +391,55 @@ export default function PaymentCheckout() {
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Monto total:</span>
-                    <span data-testid="text-total-amount">{formatCurrency(totalAmount)}</span>
+                    <span data-testid="text-total-amount">{formatCurrencyCOP(totalAmount, 2)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Pagado:</span>
-                    <span data-testid="text-paid-amount">{formatCurrency(paidAmount)}</span>
+                    <span data-testid="text-paid-amount">{formatCurrencyCOP(paidAmount, 2)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Saldo:</span>
-                    <span data-testid="text-remaining-amount">{formatCurrency(remainingAmount)}</span>
+                    <span data-testid="text-remaining-amount">{formatCurrencyCOP(remainingAmount, 2)}</span>
                   </div>
                 </div>
 
                 <Separator />
 
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Cuotas restantes:</span>
                     <span data-testid="text-remaining-installments">{remainingInstallments}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="font-semibold">Monto sugerido:</span>
-                    <span className="font-bold text-lg" data-testid="text-suggested-amount">
-                      {formatCurrency(suggestedAmount)}
-                    </span>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Monto sugerido:</span>
+                    <span data-testid="text-suggested-amount">{formatCurrencyCOP(suggestedAmount, 2)}</span>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="payment-amount" className="text-sm font-medium">
+                      Monto a pagar
+                    </Label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                      <Input
+                        id="payment-amount"
+                        type="text"
+                        value={customAmountInput}
+                        onChange={handleAmountChange}
+                        className="pl-7 text-right font-semibold"
+                        data-testid="input-payment-amount"
+                        placeholder="0"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Mínimo: {formatCurrencyCOP(minPaymentAmount, 2)}
+                    </p>
                   </div>
                 </div>
 
                 <Alert>
                   <AlertDescription className="text-xs">
-                    Este es el monto recomendado para esta cuota. Se calculó dividiendo el saldo restante entre las cuotas pendientes.
+                    El monto sugerido se calculó dividiendo el saldo restante entre las cuotas pendientes. Puedes modificar el monto a pagar.
                   </AlertDescription>
                 </Alert>
 
@@ -406,7 +456,7 @@ export default function PaymentCheckout() {
                       Procesando pago...
                     </>
                   ) : (
-                    <>Pagar {formatCurrency(suggestedAmount)}</>
+                    <>Pagar {formatCurrencyCOP(paidAmountValue, 2)}</>
                   )}
                 </Button>
 
