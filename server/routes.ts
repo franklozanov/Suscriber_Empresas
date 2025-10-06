@@ -725,6 +725,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/admin/reset-database", async (req, res) => {
+    try {
+      const { confirmationKey } = req.body;
+      
+      if (confirmationKey !== "RESET_ALL_DATA_CONFIRMED") {
+        return res.status(403).json({ 
+          error: "Clave de confirmación inválida",
+          message: "Envía { confirmationKey: 'RESET_ALL_DATA_CONFIRMED' } para confirmar"
+        });
+      }
+
+      await storage.resetAllCustomerData();
+      
+      res.json({ 
+        message: "Base de datos limpiada exitosamente",
+        deleted: {
+          users: "all",
+          subscriptions: "all",
+          payments: "all",
+          paymentMethods: "all"
+        }
+      });
+    } catch (error: any) {
+      console.error("Error resetting database:", error);
+      res.status(500).json({ error: error.message || "Error al limpiar base de datos" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

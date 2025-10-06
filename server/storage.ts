@@ -80,6 +80,9 @@ export interface IStorage {
   setSystemConfig(key: string, value: string, updatedBy?: string): Promise<SystemConfig>;
   getAvailableConsecutives(): Promise<string[]>;
   getAssignedConsecutives(): Promise<string[]>;
+  
+  // Admin methods
+  resetAllCustomerData(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -495,6 +498,17 @@ export class DatabaseStorage implements IStorage {
       .where(sql`${subscriptions.consecutive} IS NOT NULL`);
     
     return results.map(r => r.consecutive!).filter(Boolean);
+  }
+
+  async resetAllCustomerData(): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx.delete(payments);
+      await tx.delete(paymentMethods);
+      await tx.delete(subscriptions);
+      await tx.delete(verificationTokens);
+      await tx.delete(sessions);
+      await tx.delete(users);
+    });
   }
 }
 
