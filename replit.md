@@ -34,6 +34,12 @@ The platform includes a complete payment processing flow with installment paymen
 
 ### Payment Checkout System
 *   **Dedicated Payment Page:** `/payment/:subscriptionId` route for processing individual installment payments
+*   **Atomic Transaction Handling:**
+    *   Subscription created with status='pending', paidAmount='0', paidInstallments=0
+    *   Payment processing (POST `/api/payments`) handled atomically via database transaction
+    *   Single transaction creates payment record AND updates subscription (status, paidAmount, paidInstallments, nextPaymentDate)
+    *   Status transitions: pending → active (first payment) → completed (full payment)
+    *   GET `/api/subscriptions/:id` endpoint with authentication and ownership verification
 *   **Payment Method Management:**
     *   User can save payment methods (card information: last 4 digits, expiry)
     *   Supports multiple saved payment methods with default selection
