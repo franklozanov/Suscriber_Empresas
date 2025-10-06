@@ -600,6 +600,354 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/dashboard/super-admin", authenticateUser, requireAnyPermission(['reports:read']), async (req: AuthRequest, res) => {
+    try {
+      const { db } = await import("./db");
+      const { workCenters, subscriptions, payments, services } = await import("@shared/schema");
+      const { sql, gte, lte, and, desc, count, sum, eq } = await import("drizzle-orm");
+
+      const now = new Date();
+      const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+
+      const centersRanking = await db
+        .select({
+          centerId: subscriptions.workCenterId,
+          totalRevenue: sum(payments.amount),
+          subscriptionsCount: count(subscriptions.id),
+        })
+        .from(subscriptions)
+        .leftJoin(payments, eq(payments.subscriptionId, subscriptions.id))
+        .where(
+          and(
+            gte(payments.paymentDate, firstDayOfMonth),
+            lte(payments.paymentDate, lastDayOfMonth)
+          )
+        )
+        .groupBy(subscriptions.workCenterId);
+
+      const centerIds = centersRanking.map(r => r.centerId).filter(Boolean) as string[];
+      const centersData = centerIds.length > 0 ? await db
+        .select()
+        .from(workCenters)
+        .where(sql`${workCenters.id} IN ${sql.raw(`(${centerIds.map(id => `'${id}'`).join(',')})`)}`) : [];
+
+      const centersMap = new Map(centersData.map(c => [c.id, c]));
+
+      const topCenters = centersRanking
+        .filter(r => r.centerId)
+        .map(r => ({
+          centerId: r.centerId!,
+          centerName: centersMap.get(r.centerId!)?.name || 'Centro desconocido',
+          department: centersMap.get(r.centerId!)?.department || '',
+          city: centersMap.get(r.centerId!)?.city || '',
+          revenue: r.totalRevenue || "0",
+          subscriptions: r.subscriptionsCount || 0,
+        }))
+        .sort((a, b) => parseFloat(b.revenue) - parseFloat(a.revenue))
+        .slice(0, 10);
+
+      const last6Months = [];
+      for (let i = 5; i >= 0; i--) {
+        const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const monthEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
+        
+        const [monthRevenue] = await db
+          .select({ total: sum(payments.amount) })
+          .from(payments)
+          .where(
+            and(
+              gte(payments.paymentDate, monthDate),
+              lte(payments.paymentDate, monthEnd)
+            )
+          );
+
+        const [newSubs] = await db
+          .select({ count: count() })
+          .from(subscriptions)
+          .where(
+            and(
+              gte(subscriptions.createdAt, monthDate),
+              lte(subscriptions.createdAt, monthEnd)
+            )
+          );
+
+        last6Months.push({
+          month: monthDate.toLocaleDateString('es-CO', { month: 'short', year: 'numeric' }),
+          revenue: monthRevenue?.total || "0",
+          newSubscriptions: newSubs?.count || 0,
+        });
+      }
+
+      res.json({
+        topCenters,
+        monthlyTrends: last6Months,
+      });
+    } catch (error: any) {
+      console.error("Get super admin dashboard error:", error);
+      res.status(500).json({ error: error.message || "Error al obtener dashboard" });
+    }
+  });
+
+  app.get("/api/dashboard/work-center", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const { db } = await import("./db");
+      const { salespeople, subscriptions, payments, users, services } = await import("@shared/schema");
+      const { sql, gte, lte, and, desc, count, sum, eq } = await import("drizzle-orm");
+
+      const salesperson = await storage.getSalespersonByUserId(req.user.id);
+      if (!salesperson) {
+        return res.status(404).json({ error: "Vendedor no encontrado" });
+      }
+
+      const workCenterId = salesperson.workCenterId;
+
+      const now = new Date();
+      const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+
+      const [centerMonthlyRevenue] = await db
+        .select({ total: sum(payments.amount) })
+        .from(payments)
+        .leftJoin(subscriptions, eq(payments.subscriptionId, subscriptions.id))
+        .where(
+          and(
+            eq(subscriptions.workCenterId, workCenterId),
+            gte(payments.paymentDate, firstDayOfMonth),
+            lte(payments.paymentDate, lastDayOfMonth)
+          )
+        );
+
+      const [centerActiveSubscriptions] = await db
+        .select({ count: count() })
+        .from(subscriptions)
+        .where(
+          and(
+            eq(subscriptions.workCenterId, workCenterId),
+            eq(subscriptions.status, 'active')
+          )
+        );
+
+      const [centerPendingSubscriptions] = await db
+        .select({ count: count() })
+        .from(subscriptions)
+        .where(
+          and(
+            eq(subscriptions.workCenterId, workCenterId),
+            eq(subscriptions.status, 'pending')
+          )
+        );
+
+      const centerSalespeople = await db
+        .select({
+          salespersonId: salespeople.id,
+          userId: salespeople.userId,
+        })
+        .from(salespeople)
+        .where(eq(salespeople.workCenterId, workCenterId));
+
+      const salespersonPerformance = await Promise.all(
+        centerSalespeople.map(async (sp) => {
+          const [revenue] = await db
+            .select({ total: sum(payments.amount) })
+            .from(payments)
+            .leftJoin(subscriptions, eq(payments.subscriptionId, subscriptions.id))
+            .where(
+              and(
+                eq(subscriptions.salespersonId, sp.salespersonId),
+                gte(payments.paymentDate, firstDayOfMonth),
+                lte(payments.paymentDate, lastDayOfMonth)
+              )
+            );
+
+          const [subsCount] = await db
+            .select({ count: count() })
+            .from(subscriptions)
+            .where(
+              and(
+                eq(subscriptions.salespersonId, sp.salespersonId),
+                gte(subscriptions.createdAt, firstDayOfMonth),
+                lte(subscriptions.createdAt, lastDayOfMonth)
+              )
+            );
+
+          const user = await storage.getUser(sp.userId);
+
+          return {
+            salespersonId: sp.salespersonId,
+            name: user?.fullName || 'Vendedor desconocido',
+            revenue: revenue?.total || "0",
+            subscriptionsSold: subsCount?.count || 0,
+          };
+        })
+      );
+
+      const topSalespeople = salespersonPerformance
+        .sort((a, b) => parseFloat(b.revenue) - parseFloat(a.revenue))
+        .slice(0, 10);
+
+      const centerPendingPayments = await db
+        .select({
+          subscriptionId: subscriptions.id,
+          subscriptionCode: subscriptions.subscriptionCode,
+          userId: subscriptions.userId,
+          serviceId: subscriptions.serviceId,
+          totalAmount: subscriptions.totalAmount,
+          paidAmount: subscriptions.paidAmount,
+          nextPaymentDate: subscriptions.nextPaymentDate,
+        })
+        .from(subscriptions)
+        .where(
+          and(
+            eq(subscriptions.workCenterId, workCenterId),
+            eq(subscriptions.status, 'active')
+          )
+        )
+        .orderBy(subscriptions.nextPaymentDate)
+        .limit(10);
+
+      res.json({
+        monthlyRevenue: centerMonthlyRevenue?.total || "0",
+        activeSubscriptions: centerActiveSubscriptions?.count || 0,
+        pendingSubscriptions: centerPendingSubscriptions?.count || 0,
+        topSalespeople,
+        upcomingPayments: centerPendingPayments.map(sub => ({
+          subscriptionCode: sub.subscriptionCode,
+          remainingAmount: (parseFloat(sub.totalAmount) - parseFloat(sub.paidAmount)).toFixed(2),
+          nextPaymentDate: sub.nextPaymentDate,
+        })),
+      });
+    } catch (error: any) {
+      console.error("Get work center dashboard error:", error);
+      res.status(500).json({ error: error.message || "Error al obtener dashboard" });
+    }
+  });
+
+  app.get("/api/dashboard/salesperson", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const { db } = await import("./db");
+      const { subscriptions, payments, users, services } = await import("@shared/schema");
+      const { gte, lte, and, desc, count, sum, eq } = await import("drizzle-orm");
+
+      const salesperson = await storage.getSalespersonByUserId(req.user.id);
+      if (!salesperson) {
+        return res.status(404).json({ error: "Vendedor no encontrado" });
+      }
+
+      const now = new Date();
+      const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+
+      const [myMonthlyRevenue] = await db
+        .select({ total: sum(payments.amount) })
+        .from(payments)
+        .leftJoin(subscriptions, eq(payments.subscriptionId, subscriptions.id))
+        .where(
+          and(
+            eq(subscriptions.salespersonId, salesperson.id),
+            gte(payments.paymentDate, firstDayOfMonth),
+            lte(payments.paymentDate, lastDayOfMonth)
+          )
+        );
+
+      const [myActiveSubscriptions] = await db
+        .select({ count: count() })
+        .from(subscriptions)
+        .where(
+          and(
+            eq(subscriptions.salespersonId, salesperson.id),
+            eq(subscriptions.status, 'active')
+          )
+        );
+
+      const [myNewSubscriptions] = await db
+        .select({ count: count() })
+        .from(subscriptions)
+        .where(
+          and(
+            eq(subscriptions.salespersonId, salesperson.id),
+            gte(subscriptions.createdAt, firstDayOfMonth),
+            lte(subscriptions.createdAt, lastDayOfMonth)
+          )
+        );
+
+      const myUpcomingPayments = await db
+        .select({
+          subscriptionId: subscriptions.id,
+          subscriptionCode: subscriptions.subscriptionCode,
+          userId: subscriptions.userId,
+          serviceId: subscriptions.serviceId,
+          totalAmount: subscriptions.totalAmount,
+          paidAmount: subscriptions.paidAmount,
+          nextPaymentDate: subscriptions.nextPaymentDate,
+        })
+        .from(subscriptions)
+        .where(
+          and(
+            eq(subscriptions.salespersonId, salesperson.id),
+            eq(subscriptions.status, 'active')
+          )
+        )
+        .orderBy(subscriptions.nextPaymentDate)
+        .limit(10);
+
+      const serviceIds = Array.from(new Set(myUpcomingPayments.map(s => s.serviceId)));
+      const servicesData = serviceIds.length > 0 ? await db
+        .select()
+        .from(services)
+        .where(sql`${services.id} IN ${sql.raw(`(${serviceIds.map(id => `'${id}'`).join(',')})`)}`) : [];
+
+      const servicesMap = new Map(servicesData.map(s => [s.id, s]));
+
+      const salesByService = await db
+        .select({
+          serviceId: subscriptions.serviceId,
+          count: count(),
+          revenue: sum(payments.amount),
+        })
+        .from(subscriptions)
+        .leftJoin(payments, eq(payments.subscriptionId, subscriptions.id))
+        .where(
+          and(
+            eq(subscriptions.salespersonId, salesperson.id),
+            gte(subscriptions.createdAt, firstDayOfMonth),
+            lte(subscriptions.createdAt, lastDayOfMonth)
+          )
+        )
+        .groupBy(subscriptions.serviceId);
+
+      res.json({
+        monthlyRevenue: myMonthlyRevenue?.total || "0",
+        activeSubscriptions: myActiveSubscriptions?.count || 0,
+        newSubscriptionsThisMonth: myNewSubscriptions?.count || 0,
+        monthlyGoal: 10,
+        goalProgress: Math.min(100, ((myNewSubscriptions?.count || 0) / 10) * 100),
+        upcomingPayments: myUpcomingPayments.map(sub => ({
+          subscriptionCode: sub.subscriptionCode,
+          serviceName: servicesMap.get(sub.serviceId)?.name || 'Servicio desconocido',
+          remainingAmount: (parseFloat(sub.totalAmount) - parseFloat(sub.paidAmount)).toFixed(2),
+          nextPaymentDate: sub.nextPaymentDate,
+        })),
+        salesByService: salesByService.map(s => ({
+          serviceName: servicesMap.get(s.serviceId)?.name || 'Servicio desconocido',
+          count: s.count,
+          revenue: s.revenue || "0",
+        })),
+      });
+    } catch (error: any) {
+      console.error("Get salesperson dashboard error:", error);
+      res.status(500).json({ error: error.message || "Error al obtener dashboard" });
+    }
+  });
+
   app.get("/api/admin/users", authenticateUser, async (req: AuthRequest, res) => {
     try {
       if (!req.user) {
