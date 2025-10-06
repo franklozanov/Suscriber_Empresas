@@ -2225,6 +2225,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/admin/salespeople/by-user", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Usuario no autenticado" });
+      }
+
+      const salesperson = await storage.getSalespersonByUserId(req.user.id);
+      if (!salesperson) {
+        return res.status(404).json({ error: "Vendedor no encontrado" });
+      }
+      res.json(salesperson);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Error al obtener vendedor" });
+    }
+  });
+
   app.get("/api/admin/salespeople/work-center/:workCenterId", authenticateUser, requireAnyPermission(['salespeople:read']), async (req: AuthRequest, res) => {
     try {
       const salespeople = await storage.getSalespersonByWorkCenter(req.params.workCenterId);

@@ -24,6 +24,9 @@ import AdminDashboard from "@/pages/AdminDashboard";
 import SystemConfigPage from "@/pages/admin/SystemConfigPage";
 import Security from "@/pages/admin/Security";
 import WorkCentersManagement from "@/pages/admin/WorkCentersManagement";
+import SuperAdminDashboard from "@/pages/dashboards/SuperAdminDashboard";
+import WorkCenterDashboard from "@/pages/dashboards/WorkCenterDashboard";
+import SalespersonDashboard from "@/pages/dashboards/SalespersonDashboard";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 
@@ -148,6 +151,12 @@ const ProtectedSystemConfig = (): JSX.Element => <EmployeeProtectedRoute compone
 const ProtectedSecurity = (): JSX.Element => <EmployeeProtectedRoute component={Security} />;
 // @ts-ignore
 const ProtectedWorkCenters = (): JSX.Element => <EmployeeProtectedRoute component={WorkCentersManagement} />;
+// @ts-ignore
+const ProtectedSuperAdminDashboard = (): JSX.Element => <EmployeeProtectedRoute component={SuperAdminDashboard} />;
+// @ts-ignore
+const ProtectedWorkCenterDashboard = (): JSX.Element => <EmployeeProtectedRoute component={WorkCenterDashboard} />;
+// @ts-ignore
+const ProtectedSalespersonDashboard = (): JSX.Element => <EmployeeProtectedRoute component={SalespersonDashboard} />;
 
 function Router() {
   return (
@@ -168,6 +177,9 @@ function Router() {
       <Route path="/admin/system-config" component={ProtectedSystemConfig} />
       <Route path="/admin/security" component={ProtectedSecurity} />
       <Route path="/admin/work-centers" component={ProtectedWorkCenters} />
+      <Route path="/dashboard/super-admin" component={ProtectedSuperAdminDashboard} />
+      <Route path="/dashboard/work-center" component={ProtectedWorkCenterDashboard} />
+      <Route path="/dashboard/salesperson" component={ProtectedSalespersonDashboard} />
       <Route component={NotFound} />
     </Switch>
   );

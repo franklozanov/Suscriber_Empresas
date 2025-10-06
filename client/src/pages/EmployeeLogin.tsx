@@ -63,11 +63,29 @@ export default function EmployeeLogin() {
         );
         
         if (hasEmployeeRole) {
+          const isSuperAdmin = userData.user.roles?.some((role: any) => role.name === "super_admin");
+          
+          let dashboardRoute = "/admin/dashboard";
+          
+          if (isSuperAdmin) {
+            dashboardRoute = "/dashboard/super-admin";
+          } else {
+            const salespersonResponse = await fetch("/api/admin/salespeople/by-user", {
+              credentials: "include",
+            });
+            
+            if (salespersonResponse.ok) {
+              dashboardRoute = "/dashboard/salesperson";
+            } else {
+              dashboardRoute = "/admin/dashboard";
+            }
+          }
+          
           toast({
             title: "Bienvenido",
             description: `Sesión iniciada como ${userData.user.email}`,
           });
-          setLocation("/admin/dashboard");
+          setLocation(dashboardRoute);
         } else {
           toast({
             title: "Acceso Denegado",
