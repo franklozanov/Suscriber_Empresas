@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Package, CreditCard, TrendingUp, Calendar, Bell, AlertCircle, Loader2 } from "lucide-react";
+import { Users, Package, CreditCard, TrendingUp, Calendar, Bell, AlertCircle, Loader2, AlertTriangle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { Link } from "wouter";
 
 export default function AdminDashboardPage() {
   const { toast } = useToast();
@@ -82,12 +83,13 @@ export default function AdminDashboardPage() {
 
   const statCards = [
     {
-      title: "Usuarios Totales",
-      value: stats?.totalUsers || 0,
-      description: "Clientes registrados",
+      title: "Clientes Activos",
+      value: stats?.activeClients || 0,
+      description: "Con suscripciones activas",
       icon: Users,
       color: "text-blue-600",
       bgColor: "bg-blue-100",
+      link: "/admin/clients",
     },
     {
       title: "Servicios Activos",
@@ -96,14 +98,16 @@ export default function AdminDashboardPage() {
       icon: Package,
       color: "text-green-600",
       bgColor: "bg-green-100",
+      link: "/admin/services",
     },
     {
-      title: "Suscripciones",
-      value: stats?.totalSubscriptions || 0,
-      description: "Suscripciones activas",
+      title: "Suscripciones Activas",
+      value: stats?.activeSubscriptions || 0,
+      description: "Suscripciones vigentes",
       icon: CreditCard,
       color: "text-purple-600",
       bgColor: "bg-purple-100",
+      link: "/admin/clients",
     },
     {
       title: "Ingresos del Mes",
@@ -112,6 +116,16 @@ export default function AdminDashboardPage() {
       icon: TrendingUp,
       color: "text-orange-600",
       bgColor: "bg-orange-100",
+      link: "/admin/clients",
+    },
+    {
+      title: "Saldos Vencidos",
+      value: formatCurrency(stats?.overdueAmount || 0),
+      description: `${stats?.overdueSubscriptionsCount || 0} suscripciones en mora`,
+      icon: AlertTriangle,
+      color: "text-red-600",
+      bgColor: "bg-red-100",
+      link: "/admin/clients",
     },
   ];
 
@@ -125,8 +139,8 @@ export default function AdminDashboardPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+          {[1, 2, 3, 4, 5].map((i) => (
             <Card key={i}>
               <CardHeader className="pb-3">
                 <Skeleton className="h-4 w-24" />
@@ -153,26 +167,28 @@ export default function AdminDashboardPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
         {statCards.map((stat) => (
-          <Card key={stat.title} data-testid={`card-stat-${stat.title.toLowerCase().replace(/\s+/g, "-")}`}>
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                {stat.title}
-              </CardTitle>
-              <div className={`h-8 w-8 rounded-full ${stat.bgColor} flex items-center justify-center`}>
-                <stat.icon className={`h-4 w-4 ${stat.color}`} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold" data-testid={`text-stat-${stat.title.toLowerCase().replace(/\s+/g, "-")}`}>
-                {stat.value}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {stat.description}
-              </p>
-            </CardContent>
-          </Card>
+          <Link key={stat.title} href={stat.link}>
+            <Card className="hover-elevate cursor-pointer h-full" data-testid={`card-stat-${stat.title.toLowerCase().replace(/\s+/g, "-")}`}>
+              <CardHeader className="flex flex-row items-center justify-between pb-3">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  {stat.title}
+                </CardTitle>
+                <div className={`h-8 w-8 rounded-full ${stat.bgColor} flex items-center justify-center`}>
+                  <stat.icon className={`h-4 w-4 ${stat.color}`} />
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold" data-testid={`text-stat-${stat.title.toLowerCase().replace(/\s+/g, "-")}`}>
+                  {stat.value}
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {stat.description}
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
         ))}
       </div>
 
