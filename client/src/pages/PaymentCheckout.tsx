@@ -99,6 +99,20 @@ export default function PaymentCheckout() {
     },
   });
 
+  useEffect(() => {
+    if (subscription) {
+      const totalAmount = parseFloat(subscription.totalAmount);
+      const paidAmount = parseFloat(subscription.paidAmount);
+      const remainingAmount = totalAmount - paidAmount;
+      const remainingInstallments = subscription.totalInstallments - subscription.paidInstallments;
+      const suggestedAmount = remainingInstallments > 0 ? remainingAmount / remainingInstallments : remainingAmount;
+      
+      const formatted = formatCurrencyInput(suggestedAmount.toFixed(2));
+      setCustomAmountInput(formatted);
+      setPaidAmountValue(suggestedAmount);
+    }
+  }, [subscription]);
+
   if (subscriptionLoading || serviceLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -127,14 +141,6 @@ export default function PaymentCheckout() {
   const remainingInstallments = subscription.totalInstallments - subscription.paidInstallments;
   const suggestedAmount = remainingInstallments > 0 ? remainingAmount / remainingInstallments : remainingAmount;
   const minPaymentAmount = remainingInstallments > 1 ? remainingAmount / remainingInstallments : remainingAmount;
-
-  useEffect(() => {
-    if (subscription) {
-      const formatted = formatCurrencyInput(suggestedAmount.toFixed(2));
-      setCustomAmountInput(formatted);
-      setPaidAmountValue(suggestedAmount);
-    }
-  }, [subscription, suggestedAmount]);
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
