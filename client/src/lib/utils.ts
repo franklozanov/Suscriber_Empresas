@@ -15,16 +15,25 @@ export function formatCurrencyCOP(amount: number, decimals: number = 0): string 
 }
 
 export function formatCurrencyInput(value: string): string {
-  const cleaned = value.replace(/[^\d,]/g, '');
-  const parts = cleaned.split(',');
-  const integerPart = parts[0];
-  const decimalPart = parts[1];
+  const normalizedValue = value.replace('.', ',');
+  const cleaned = normalizedValue.replace(/[^\d,]/g, '');
   
-  if (!integerPart) return '';
+  if (!cleaned) return '';
+  
+  let integerPart = '';
+  let decimalPart = '';
+  
+  if (cleaned.includes(',')) {
+    const parts = cleaned.split(',');
+    integerPart = parts[0];
+    decimalPart = parts[1] || '';
+  } else {
+    integerPart = cleaned;
+  }
   
   const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   
-  if (decimalPart !== undefined) {
+  if (decimalPart || cleaned.includes(',')) {
     return `${formattedInteger},${decimalPart.slice(0, 2)}`;
   }
   

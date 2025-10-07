@@ -27,13 +27,13 @@ export default function Products() {
 
   // Create subscription mutation
   const createSubscriptionMutation = useMutation({
-    mutationFn: async (newSubscription: InsertSubscription) => {
-      const res = await apiRequest("POST", "/api/subscriptions", newSubscription);
-      return await res.json() as Subscription;
+    mutationFn: async (data: { subscription: InsertSubscription; initialPayment: number }) => {
+      const res = await apiRequest("POST", "/api/subscriptions", data.subscription);
+      return { subscription: await res.json() as Subscription, initialPayment: data.initialPayment };
     },
-    onSuccess: (subscription: Subscription) => {
+    onSuccess: (data: { subscription: Subscription; initialPayment: number }) => {
       setModalOpen(false);
-      setLocation(`/payment/${subscription.id}`);
+      setLocation(`/payment/${data.subscription.id}?amount=${data.initialPayment}`);
     },
     onError: (error: Error) => {
       toast({
@@ -94,7 +94,10 @@ export default function Products() {
       status: "pending",
     };
 
-    createSubscriptionMutation.mutate(newSubscription as InsertSubscription);
+    createSubscriptionMutation.mutate({
+      subscription: newSubscription as InsertSubscription,
+      initialPayment: data.initialPayment
+    });
   };
 
   // Get service IDs that have active or inactive subscriptions

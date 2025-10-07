@@ -20,6 +20,9 @@ export default function PaymentCheckout() {
   const [, setLocation] = useLocation();
   const subscriptionId = params?.subscriptionId || "";
   const { toast } = useToast();
+  
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialAmountParam = urlParams.get('amount');
 
   const [cardData, setCardData] = useState<CardData>({
     cardNumber: "",
@@ -105,13 +108,18 @@ export default function PaymentCheckout() {
       const paidAmount = parseFloat(subscription.paidAmount);
       const remainingAmount = totalAmount - paidAmount;
       const remainingInstallments = subscription.totalInstallments - subscription.paidInstallments;
-      const suggestedAmount = remainingInstallments > 0 ? remainingAmount / remainingInstallments : remainingAmount;
       
-      const formatted = formatCurrencyInput(suggestedAmount.toFixed(2));
+      let amountToUse = remainingInstallments > 0 ? remainingAmount / remainingInstallments : remainingAmount;
+      
+      if (initialAmountParam && parseFloat(initialAmountParam) > 0) {
+        amountToUse = parseFloat(initialAmountParam);
+      }
+      
+      const formatted = formatCurrencyInput(amountToUse.toFixed(2));
       setCustomAmountInput(formatted);
-      setPaidAmountValue(suggestedAmount);
+      setPaidAmountValue(amountToUse);
     }
-  }, [subscription]);
+  }, [subscription, initialAmountParam]);
 
   if (subscriptionLoading || serviceLoading) {
     return (
