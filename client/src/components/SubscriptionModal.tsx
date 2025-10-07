@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ConsecutiveSelector } from "@/components/ConsecutiveSelector";
 import { useToast } from "@/hooks/use-toast";
+import { formatCurrencyCOP, formatCurrencyInput, parseCurrencyInput } from "@/lib/utils";
 
 interface SubscriptionModalProps {
   open: boolean;
@@ -40,7 +41,8 @@ const frequencyLabels: Record<string, string> = {
 };
 
 export function SubscriptionModal({ open, onClose, product, onConfirm }: SubscriptionModalProps) {
-  const [initialPayment, setInitialPayment] = useState("");
+  const [initialPaymentInput, setInitialPaymentInput] = useState("");
+  const [initialPaymentValue, setInitialPaymentValue] = useState(0);
   const [installmentAmount, setInstallmentAmount] = useState(0);
   const [consecutive, setConsecutive] = useState<string | null>(null);
   const { toast } = useToast();
@@ -48,19 +50,27 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
   useEffect(() => {
     if (product && open) {
       const recommendedInitial = product.price / product.maxInstallments;
-      setInitialPayment(recommendedInitial.toString());
+      const formatted = formatCurrencyInput(recommendedInitial.toFixed(2));
+      setInitialPaymentInput(formatted);
+      setInitialPaymentValue(recommendedInitial);
     }
   }, [product, open]);
 
   useEffect(() => {
     if (product) {
-      const initial = parseFloat(initialPayment) || 0;
-      const remaining = product.price - initial;
+      const remaining = product.price - initialPaymentValue;
       const remainingInstallments = product.maxInstallments - 1;
       const perInstallment = remainingInstallments > 0 ? remaining / remainingInstallments : remaining;
       setInstallmentAmount(perInstallment);
     }
-  }, [initialPayment, product]);
+  }, [initialPaymentValue, product]);
+
+  const handleInitialPaymentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    const formatted = formatCurrencyInput(value);
+    setInitialPaymentInput(formatted);
+    setInitialPaymentValue(parseCurrencyInput(formatted));
+  };
 
   const handleConfirm = () => {
     if (!product) return;
@@ -74,10 +84,9 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
       return;
     }
 
-    const initial = parseFloat(initialPayment) || 0;
     const minInitialPayment = product.price / product.maxInstallments;
 
-    if (initial <= 0) {
+    if (initialPaymentValue <= 0) {
       toast({
         title: "Pago inicial requerido",
         description: "Debes ingresar un pago inicial válido",
@@ -86,19 +95,19 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
       return;
     }
 
-    if (initial < minInitialPayment) {
+    if (initialPaymentValue < minInitialPayment) {
       toast({
         title: "Pago inicial insuficiente",
-        description: `El pago inicial mínimo es ${minInitialPayment.toLocaleString('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 })}`,
+        description: `El pago inicial mínimo es ${formatCurrencyCOP(minInitialPayment, 2)}`,
         variant: "destructive",
       });
       return;
     }
 
-    if (initial > product.price) {
+    if (initialPaymentValue > product.price) {
       toast({
         title: "Pago inicial excesivo",
-        description: `El pago inicial no puede ser mayor al precio total del producto (${product.price.toLocaleString('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 })})`,
+        description: `El pago inicial no puede ser mayor al precio total del producto (${formatCurrencyCOP(product.price, 2)})`,
         variant: "destructive",
       });
       return;
@@ -106,7 +115,7 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
     
     onConfirm?.({
       productId: product.id,
-      initialPayment: initial,
+      initialPayment: initialPaymentValue,
       installments: product.maxInstallments,
       consecutive,
     });
@@ -115,7 +124,7 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
 
   if (!product) return null;
 
-  const remainingAmount = product.price - (parseFloat(initialPayment) || 0);
+  const remainingAmount = product.price - initialPaymentValue;
   const remainingInstallments = product.maxInstallments - 1;
 
   return (
@@ -139,19 +148,21 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
             <Label htmlFor="initialPayment">
               Pago Inicial (Obligatorio)
             </Label>
-            <Input
-              id="initialPayment"
-              type="number"
-              placeholder="0"
-              min={product.price / product.maxInstallments}
-              max={product.price}
-              value={initialPayment}
-              onChange={(e) => setInitialPayment(e.target.value)}
-              data-testid="input-initial-payment"
-              required
-            />
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+              <Input
+                id="initialPayment"
+                type="text"
+                placeholder="0"
+                value={initialPaymentInput}
+                onChange={handleInitialPaymentChange}
+                className="pl-7"
+                data-testid="input-initial-payment"
+                required
+              />
+            </div>
             <p className="text-xs text-muted-foreground">
-              Valor recomendado: {(product.price / product.maxInstallments).toLocaleString('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 })} (Total / {product.maxInstallments} cuotas). El pago inicial funciona como la primera cuota.
+              Valor recomendado: {formatCurrencyCOP(product.price / product.maxInstallments, 2)} (Total / {product.maxInstallments} cuotas). El pago inicial funciona como la primera cuota.
             </p>
           </div>
 
@@ -181,7 +192,7 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
                 {remainingInstallments > 0 ? 'Pago inicial (1ª cuota):' : 'Pago total (pago único):'}
               </span>
               <span className="font-medium" data-testid="text-initial-display">
-                ${(parseFloat(initialPayment) || 0).toLocaleString('es-CO')} COP
+                {formatCurrencyCOP(initialPaymentValue, 2)}
               </span>
             </div>
             {remainingInstallments > 0 && (
@@ -189,7 +200,7 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Saldo restante:</span>
                   <span className="font-medium" data-testid="text-remaining-display">
-                    ${remainingAmount.toLocaleString('es-CO')} COP
+                    {formatCurrencyCOP(remainingAmount, 2)}
                   </span>
                 </div>
                 <div className="flex justify-between text-sm">
@@ -201,7 +212,7 @@ export function SubscriptionModal({ open, onClose, product, onConfirm }: Subscri
                 <div className="flex justify-between text-sm border-t pt-2">
                   <span className="text-muted-foreground">Valor por cuota restante:</span>
                   <span className="font-bold text-lg" data-testid="text-installment-amount">
-                    ${installmentAmount.toLocaleString('es-CO', { maximumFractionDigits: 0 })} COP
+                    {formatCurrencyCOP(installmentAmount, 2)}
                   </span>
                 </div>
               </>
